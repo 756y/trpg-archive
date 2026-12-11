@@ -135,6 +135,21 @@ main{min-height:60vh}
 .ref img{width:100%;max-height:82vh;object-fit:contain;background:var(--soft);border:1px solid var(--line);border-radius:var(--r);display:block;cursor:zoom-in}
 .ref figcaption{font-size:14px;color:var(--mut);margin-top:8px}
 .rcap{margin-top:8px;flex-wrap:nowrap}
+/* sprites */
+.sps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:22px 16px}
+.sp{margin:0;min-width:0}
+.sp .spi{position:relative;aspect-ratio:3/4;background:var(--soft);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:grid;place-items:center}
+.sp .spi img{width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in}
+.sp .spg{position:absolute;top:6px;left:6px;z-index:2;background:var(--card);border:1px solid var(--line)}
+.sp{position:relative}
+.sp .spw{position:absolute;top:6px;right:6px;z-index:3}
+.sp .spw>.ib{background:var(--card);border:1px solid var(--line)}
+.spw{position:relative;flex:none}
+.spm{position:absolute;right:0;top:100%;z-index:30;min-width:150px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:grid}
+.spm[hidden]{display:none}.spm.up{top:auto;bottom:100%}
+.spm button{border:0;background:none;color:var(--ink);font:500 14px var(--sans);text-align:left;padding:0 12px;min-height:42px;border-radius:8px;cursor:pointer}
+.spm button:hover{background:var(--soft)}.spm button.dg{color:var(--ac)}
+@media(max-width:600px){.sps{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}}
 .mas{columns:3 260px;column-gap:18px}
 .gi{break-inside:avoid;margin:0 0 20px}
 .gi img{width:100%;display:block;border-radius:8px;cursor:zoom-in;background:var(--soft)}
@@ -551,6 +566,7 @@ html{scroll-padding-top:156px}
 <script src="app.js"></script>
 <script src="sheet-features.js"></script>
 <script src="timeline.js"></script>
+<script src="sprites.js"></script>
 <script src="login.js"></script>
 <script src="backup.js"></script>
 </body>
