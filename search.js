@@ -10,18 +10,22 @@ const names=ids=>ids.map(id=>C(id)?.name||'').filter(Boolean);
 
 /* 把輸入的內容變成一組條件。打的字剛好等於某個名稱時只算那一個，否則找所有「包含這幾個字」的 */
 function terms(v){const s=st(v);s.picks=s.picks.filter(objOf);
- const out=s.picks.map(p=>({t:low(objOf(p).name),chars:p.k==='c'?[p.id]:[],worlds:p.k==='w'?[p.id]:[]}));
+ const out=s.picks.map(p=>({pick:1,t:low(objOf(p).name),chars:p.k==='c'?[p.id]:[],worlds:p.k==='w'?[p.id]:[]}));
  low(s.text).split(/\s+/).filter(Boolean).forEach(t=>{
   const hit=list=>{const same=list.filter(x=>low(x.name)===t);return (same.length?same:list.filter(x=>low(x.name).includes(t))).map(x=>x.id)};
   out.push({t,chars:hit(S.chars),worlds:hit(S.worlds)})});
  return out}
 
 /* ---------- 各頁怎麼比對 ---------- */
+/* 角色頁也能搜年齡、職業、居住地、出生地、性別：只比對這幾個欄位「填的內容」，不看相關連結 */
+const SEARCH_FIELDS=new Set(['年齡','年龄','職業','职业','居住地','居住地點','出身','出生地','出生地點','出生','性別','性别'].map(low));
+const fieldHit=(o,t)=>(o.fields||[]).some(f=>SEARCH_FIELDS.has(low(f.label).replace(/\s+/g,''))&&low(f.value).includes(t));
+
 /* 角色頁：劇本條件要全部符合；打了多個角色名就把那幾位都列出來（一張角色卡不可能同時是兩個人） */
 function findChars(){const ts=terms('characters');if(!ts.length)return S.chars;
  const worlds=[],people=[];
  ts.forEach(x=>{const w=new Set(x.worlds),c=new Set(x.chars);
-  S.chars.forEach(o=>{if(low(o.subtitle).includes(x.t))c.add(o.id)});
+  S.chars.forEach(o=>{if(low(o.subtitle).includes(x.t)||(!x.pick&&fieldHit(o,x.t)))c.add(o.id)});
   if(!w.size&&!c.size)return people.push({c,w}); /* 找不到的詞：讓結果變空 */
   (c.size?people:worlds).push({c,w})});
  const inW=(o,w)=>[...w].some(id=>W(id).cast?.includes(o.id));
@@ -78,7 +82,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .gres>.empty{margin:0 14px}
 @media(max-width:640px){.sec-h>.sbox,.gtop>.sbox{flex-basis:100%;max-width:none;order:1}}
 </style>`);
-const HINT={library:'搜尋角色、劇本、標題',characters:'搜尋角色或劇本',scenarios:'搜尋劇本或角色',graph:'搜尋角色或劇本'};
+const HINT={library:'搜尋角色、劇本、標題',characters:'搜尋角色、劇本、年齡、職業…',scenarios:'搜尋劇本或角色',graph:'搜尋角色或劇本'};
 const box=v=>{const s=st(v);s.picks=s.picks.filter(objOf);
  return `<div class="sbox" data-sbox="${v}" role="search"><div class="sfield">${ic('search')}${s.picks.map((p,i)=>`<span class="stag"><span>${esc(objOf(p).name)}</span><button type="button" data-sx="${i}" aria-label="移除 ${esc(objOf(p).name)}">${ic('x')}</button></span>`).join('')}<input type="text" data-q="${v}" value="${esc(s.text)}" placeholder="${s.picks.length?'再加一個…':HINT[v]}" aria-label="${HINT[v]}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">${s.picks.length||s.text?`<button type="button" class="sclr" data-sclear aria-label="清除搜尋" title="清除搜尋">${ic('x')}</button>`:''}</div><div class="sdrop" role="listbox" hidden></div></div>`};
 
@@ -158,6 +162,20 @@ document.addEventListener('change',e=>{const l=e.target.closest?.('.wlist');if(l
 document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||!t.classList||!(t.classList.contains('pq')||t.classList.contains('wq')))return;e.preventDefault();
  if(e.isComposing||e.keyCode===229||!t.classList.contains('pq'))return;t.closest('.pick').querySelector('[data-padd]')?.click()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-padd]');if(!b)return;e.preventDefault();const p=b.closest('.pick'),q=p.querySelector('.pq');pickAdd(p,b.dataset.padd);q.value='';pickList(p);q.focus({preventScroll:true})});
+
+/* 劇本「選擇現有角色」：打名字 → 按新增 → 清空，接著打下一個 */
+function castList(p){const q=p.querySelector('.cq'),t=low(q.value).trim(),box=p.querySelector('.plist'),f=p.closest('form')||p.parentElement;
+ if(!t){box.hidden=true;box.innerHTML='';return}
+ const all=[...f.querySelectorAll('.checks input')].map(b=>({b,name:b.parentElement.textContent.trim()})).filter(x=>low(x.name).includes(t)).sort((a,b)=>a.b.checked-b.b.checked||low(a.name).indexOf(t)-low(b.name).indexOf(t));
+ box.innerHTML=all.slice(0,20).map(x=>`<button type="button" class="sopt" data-cadd="${x.b.value}"${x.b.checked?' disabled':''}><span>${esc(x.name)}</span><em>${x.b.checked?'已加入':'＋ 新增'}</em></button>`).join('')+(all.length>20?`<p class="sinfo">還有 ${all.length-20} 個，多打一個字可以縮小範圍</p>`:'')||'<p class="sinfo">沒有符合的角色</p>';
+ box.hidden=false}
+document.addEventListener('input',e=>{if(e.target.classList?.contains('cq'))castList(e.target.closest('.castpick'))});
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||!t.classList?.contains('cq'))return;e.preventDefault();
+ if(!e.isComposing&&e.keyCode!==229)t.closest('.castpick').querySelector('[data-cadd]:not([disabled])')?.click()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cadd]');if(!b)return;e.preventDefault();const p=b.closest('.castpick'),q=p.querySelector('.cq'),f=p.closest('form')||p.parentElement;
+ const box=[...f.querySelectorAll('.checks input')].find(x=>x.value===b.dataset.cadd);if(!box)return;box.checked=true;
+ const sum=p.querySelector('.csum');sum.hidden=false;sum.textContent='已勾選「'+box.parentElement.textContent.trim()+'」，可以繼續輸入下一位';
+ q.value='';castList(p);q.focus({preventScroll:true})});
 
 window.SEARCH={pickAdd,box,findChars,findWorlds,findItems,findGraph,active:v=>terms(v).length>0};
 })();
