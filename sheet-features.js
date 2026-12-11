@@ -77,7 +77,7 @@ const form0=charForm;charForm=(c,wid)=>{form0(c,wid);if(c)return;
   st.textContent='讀取中…';if(ok)ok.disabled=true;
   try{const d=await readCharacterSheet(u);if(n!==seq)return;data=d;url=u;
    if(!form.elements.name.value)form.elements.name.value=d.name||'';
-   if(!form.elements.subtitle.value)form.elements.subtitle.value=d.occupation||'';st.textContent='已讀取：'+d.name}
+   st.textContent='已讀取：'+d.name}
   catch(e){if(n===seq)st.textContent='讀取失敗：'+e.message}
   if(n===seq&&ok)ok.disabled=false});
  const before=new Set(S.chars);
