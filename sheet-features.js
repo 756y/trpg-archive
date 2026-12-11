@@ -1,0 +1,147 @@
+/* 角色卡：試算表匯入、數值更新確認、成長折線圖 */
+(()=>{
+/* 屬性顯示順序：手機三欄排版時，最後一排為 HP、MP、SAN；電腦版順序相同 */
+const ORDER=['STR','CON','SIZ','DEX','APP','INT','POW','EDU','LUCK','HP','MP','SAN'];
+if(typeof STATS!=='undefined'&&Array.isArray(STATS)){
+ STATS.forEach((k,i)=>{STATS[i]=String(k).toUpperCase()}); // Luck → LUCK
+ STATS.sort((a,b)=>{const i=ORDER.indexOf(a),j=ORDER.indexOf(b);return (i<0?99:i)-(j<0?99:j)});
+}
+const MAP={STR:'力量',CON:'體質',SIZ:'體型',DEX:'敏捷',APP:'外貌',INT:'智力',POW:'意志',EDU:'教育',HP:'HP',MP:'MP',SAN:'SAN',LUCK:'幸運'};
+const statsOf=d=>Object.fromEntries(STATS.map(k=>[k,String(d.attributes?.[MAP[k]]??'').trim()]));
+const FIELDS=[['player','PL'],['occupation','職業'],['age','年齡'],['gender','性別'],['nationality','國籍'],['birthplace','出身'],['residence','居住地'],['description','形象描述',1],['backstory','背景故事',1],['personality','性格特徵',1],['beliefs','思想與信念',1],['importantPeople','重要之人與理由',1],['importantPlaces','意義非凡之地',1],['possessions','寶貴之物',1],['injuries','傷勢與傷痕',1],['phobias','恐懼症與狂躁症',1],['items','隨身物品',1],['documentLinks','相關文件',1]];
+const norml=l=>l.replace(/[.．\s　]/g,'').toUpperCase();
+const text=v=>Array.isArray(v)?v.map(text).filter(Boolean).join('\n'):v&&typeof v==='object'?Object.values(v).map(text).filter(Boolean).join('｜'):String(v??'').trim();
+const skillsOf=o=>Object.fromEntries(Object.entries(o||{}).map(([k,v])=>[k,text(v)]));
+const snap=(t,scn)=>(t.history||=[]).push({at:Date.now(),scn,stats:{...t.stats},skills:skillsOf(t.skills)});
+function apply(c,d,url){
+ for(const [k,label,long] of FIELDS){const v=text(d[k]);if(!v)continue;const f=c.fields.find(f=>norml(f.label)===norml(label));
+  if(!f)c.fields.push({id:uid(),label,value:v,long:!!long});else if(!f.value)f.value=v}
+ (d.scenarioHistory||[]).forEach(r=>addRec(c,r.date,r.name,r.kp,r.reward,r.description));
+ let t=c.tabs.find(t=>t.type==='sheet');if(!t)c.tabs.push(t=newTab('sheet',TYPES.sheet.name));
+ t.items=[{id:uid(),title:d.name||c.name,url}];t.stats=statsOf(d);t.skills=d.skills||{};t.history=[];snap(t,'建立角色');
+}
+/* 經歷模組：日期｜劇本｜KP｜獎勵｜描述 */
+const iso=v=>{v=String(v||'').trim();let m=/^Date\((\d+),(\d+),(\d+)/.exec(v);if(m)m=[0,m[1],+m[2]+1,m[3]];else m=/^(\d{4})\D(\d{1,2})\D(\d{1,2})日?$/.exec(v);return m?`${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`:v};
+const dot=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v.split('-').map(Number).join('.'):v;
+function world(c,name){name=name.trim();if(!name)return '';let w=S.worlds.find(w=>w.name.trim()===name);
+ if(!w)S.worlds.push(w={id:uid(),name,tagline:'',cover:'',desc:'',sections:[],paros:[],events:[],cast:[]});
+ setCast(w,c.id,true);return w.id}
+function addRec(c,date,name,kp='',reward='',desc=''){name=String(name||'').trim();date=iso(date);
+ if(!name||/^例/.test(String(date))||/^例/.test(name)||(name==='廢棄洋館'&&kp==='QAQ'))return;
+ c.records||=[];if(!c.records.some(r=>r.date===date&&r.name===name))c.records.push({id:uid(),date,name,w:world(c,name),kp,reward,desc})}
+const OLD={玩家:'PL',出生地:'出身',簡介:'形象描述',故事:'背景故事',特質:'性格特徵',思想信念:'思想與信念',重要之人:'重要之人與理由',珍視之物:'寶貴之物',傷勢傷痕:'傷勢與傷痕',恐懼與狂熱:'恐懼症與狂躁症'};
+/* 把上一版匯入時多出來的欄位併回原欄位 */
+function migrate(c){if(!c.tabs.some(t=>t.type==='sheet'&&(t.items||[]).some(l=>isSheetUrl(l.url))))return;let hit=false;
+ for(const f of [...c.fields]){const drop=()=>{c.fields=c.fields.filter(x=>x!==f);hit=true};
+  if(f.label==='經歷模組'){f.value.split('\n').forEach(l=>{const p=l.split('｜');addRec(c,p[0],p[1],p[2],p[3],p.slice(4).join('｜'))});drop();continue}
+  const to=OLD[f.label];if(!to)continue;const g=c.fields.find(x=>norml(x.label)===norml(to));
+  if(!g){f.label=to;hit=true}else if(!g.value||g.value===f.value){g.value=f.value;drop()}}
+ if(hit)save()}
+function records(c){const list=[...(c.records||[])].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+ const rest=scnsOf(c).filter(w=>!list.some(r=>r.w===w.id)),tag=(id,n)=>W(id)?`<a class="chip" style="padding-left:12px" href="#w-${id}">${esc(W(id).name)}</a>`:esc(n);
+ return `<div class="long"><div><h3>經歷過的劇本</h3>${list.map(r=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px"><span>${esc(dot(r.date))}</span><b>${tag(r.w,r.name)}</b>${r.kp?`<span>KP：${esc(r.kp)}</span>`:''}${E(`<span style="margin-left:auto"><button class="ib sm" data-rec="${c.id}/${r.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-rdel="${c.id}/${r.id}" aria-label="刪除">${ic('trash')}</button></span>`)}</div>${r.reward?`<div style="margin-top:4px;white-space:pre-wrap"><span style="color:var(--mut)">獎勵：</span>${esc(r.reward)}</div>`:''}${r.desc?`<div style="margin-top:4px;white-space:pre-wrap"><span style="color:var(--mut)">描述：</span>${esc(r.desc)}</div>`:''}</div>`).join('')}${rest.length?`<div class="chips">${rest.map(w=>tag(w.id)).join('')}</div>`:''}${!list.length&&!rest.length?'<p class="note">還沒有紀錄</p>':''}${E(`<div class="row" style="margin-top:12px"><button class="btn sm pri" data-rec="${c.id}">${ic('plus')}新增紀錄</button><button class="btn sm" data-mod="${c.id}">選擇劇本標籤</button></div>`)}</div></div>`}
+const tb=tabBody;tabBody=(c,t,i)=>{if(t.type!=='intro')return tb(c,t,i);if(EDIT)migrate(c);const h=tb(c,t,i),k=h.lastIndexOf('<div class="long"><div><h3>經歷過的模組');return (k<0?h:h.slice(0,k))+records(c)};
+function recForm(c,r){const d=new Date(),today=iso(`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`);
+ const dl=(id,a)=>`<datalist id="${id}">${[...new Set(a.filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`;
+ const li=(n,v,id,ph)=>`<input name="${n}" value="${esc(v)}" list="${id}" placeholder="${ph}">`;
+ modal({title:r?'編輯紀錄':'新增紀錄',body:fld('日期',`<input type="date" name="date" value="${esc(r?r.date:today)}">`)+fld('劇本',li('name',r?(W(r.w)?.name||r.name):'','dlS','選擇或輸入新劇本'))+fld('KP',li('kp',r?.kp||'','dlK','選擇或輸入'))+fld('獎勵',inp('reward',r?.reward||''))+fld('描述',`<textarea name="desc" rows="3">${esc(r?.desc||'')}</textarea>`)+dl('dlS',S.worlds.map(w=>w.name))+dl('dlK',S.chars.flatMap(c=>(c.records||[]).map(r=>r.kp))),
+ onOk:f=>{const v=vals(f),name=v.name.trim();if(!need(name,'請填寫劇本'))return false;const o={date:v.date||r?.date||'',name,w:world(c,name),kp:v.kp,reward:v.reward,desc:v.desc};
+  if(r)Object.assign(r,o);else(c.records||=[]).push({id:uid(),...o});save();render()}})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rec],[data-rdel]');if(!b)return;const [cid,id]=(b.dataset.rec||b.dataset.rdel).split('/'),c=C(cid),r=(c.records||[]).find(r=>r.id===id);
+ if(b.dataset.rec)recForm(c,r);else confirmDel(()=>{c.records=c.records.filter(x=>x!==r);save();render()})});
+/* 新增角色：在標籤下加上角色卡連結 */
+const form0=charForm;charForm=(c,wid)=>{form0(c,wid);if(c)return;
+ const ov=[...document.querySelectorAll('.ov')].pop(),form=ov.querySelector('form'),ok=form.querySelector('footer .pri');
+ form.elements.tags.closest('.fl').insertAdjacentHTML('afterend',fld('角色卡連結',inp('sheetUrl','','貼上 Google 試算表網址'),'<span data-st>貼上後自動讀取，試算表需開放「知道連結者可檢視」</span>'));
+ const el=form.elements.sheetUrl,st=form.querySelector('[data-st]');let data,url,seq=0;
+ el.addEventListener('input',async()=>{const u=el.value.trim(),n=++seq;data=null;if(ok)ok.disabled=false;if(!isSheetUrl(u))return;
+  st.textContent='讀取中…';if(ok)ok.disabled=true;
+  try{const d=await readCharacterSheet(u);if(n!==seq)return;data=d;url=u;
+   if(!form.elements.name.value)form.elements.name.value=d.name||'';
+   if(!form.elements.subtitle.value)form.elements.subtitle.value=d.occupation||'';st.textContent='已讀取：'+d.name}
+  catch(e){if(n===seq)st.textContent='讀取失敗：'+e.message}
+  if(n===seq&&ok)ok.disabled=false});
+ const before=new Set(S.chars);
+ form.addEventListener('submit',()=>{const nc=S.chars.find(x=>!before.has(x));if(nc&&data){apply(nc,data,url);save();render()}});
+};
+/* 編輯角色卡：貼上「只有網址」的新行時，帶入一次角色名稱 */
+document.addEventListener('paste',e=>{const ta=e.target;if(ta.name!=='links')return;setTimeout(async()=>{
+ for(const line of ta.value.split('\n')){const u=line.trim();if(/\s/.test(u)||!isSheetUrl(u))continue;
+  let name;try{name=(await readCharacterSheet(u)).name}catch(err){toast('讀不到角色名稱：'+err.message);continue}
+  ta.value=ta.value.split('\n').map(l=>l.trim()===u?name+' '+u:l).join('\n')}})});
+/* 打開角色卡：比對試算表（基礎數值＋技能），確認後才更新 */
+const seen={};
+/* 隨身物品只差在分隔符號時，直接換成有頓號的版本；手動改過內容的不動 */
+function fixItems(t,v){const f=S.chars.find(c=>c.tabs.includes(t))?.fields.find(f=>norml(f.label)==='隨身物品'),bare=x=>String(x).replace(/[\s　、，,；;｜]/g,'');
+ if(f&&f.value&&v&&f.value!==v&&(bare(f.value)===bare(v)||(!/[、，,；;\n]/.test(f.value)&&bare(v).includes(bare(f.value))))){f.value=v;save()}}
+async function check(t){const link=(t.items||[]).find(l=>isSheetUrl(l.url));if(!link)return;
+ const s=seen[t.id]={url:link.url,msg:'正在比對試算表…'};
+ try{const d=await readCharacterSheet(link.url),n=statsOf(d);s.diff=Object.fromEntries(STATS.filter(k=>n[k]&&n[k]!==(t.stats?.[k]||'')).map(k=>[k,n[k]]));
+  fixItems(t,d.items);
+  const ns=skillsOf(d.skills),os=skillsOf(t.skills);s.skills=Object.keys(ns).length?d.skills:null;
+  s.sdiff=s.skills?[...new Set([...Object.keys(os),...Object.keys(ns)])].filter(k=>(os[k]||'')!==(ns[k]||'')).map(k=>[k,os[k]||'',ns[k]||'']):[];
+  s.msg=Object.keys(s.diff).length||s.sdiff.length?'':'數值與技能都和試算表一致'}
+ catch(e){s.msg='比對失敗：'+e.message}render()}
+const sheet0=cSheet;cSheet=(c,t)=>{
+ let last=t.history?.at(-1);const cur=t.stats||{};
+ /* 舊紀錄沒有存技能：把目前的技能補到最後一筆，下次更新才比得出差異 */
+ if(EDIT&&last&&!last.skills){last.skills=skillsOf(t.skills);save()}
+ if(EDIT&&STATS.some(k=>cur[k])&&(!last||STATS.some(k=>(last.stats[k]||'')!==(cur[k]||'')))){snap(t,last?'手動修改':'初始紀錄');save()}
+ const link=(t.items||[]).find(l=>isSheetUrl(l.url));
+ if(EDIT&&link&&seen[t.id]?.url!==link.url)setTimeout(()=>{if(seen[t.id]?.url!==link.url)check(t)});
+ const s=EDIT&&seen[t.id],diff=s&&s.diff||{},sdiff=s&&s.sdiff||[],n=Object.keys(diff).length+sdiff.length;let h=sheet0(c,t);
+ for(const k in diff)h=h.replace(new RegExp(`<small>${k}</small><b>(.*?)</b>`),(m,v)=>`<small>${k}</small><b>${v}<span style="color:var(--ac)"> → ${esc(diff[k])}</span></b>`);
+ if(s)h+=`${sdiff.length?`<div style="margin-top:14px"><b>技能變化</b><dl class="kv">${sdiff.map(([k,a,b])=>`<dt>${esc(k)}</dt><dd>${esc(a||'—')} <span style="color:var(--ac)">→ ${esc(b||'移除')}</span></dd>`).join('')}</dl></div>`:''}<div class="row" style="margin-top:14px">${n?`<span>有 ${n} 項改變</span><select data-sscn style="width:auto" aria-label="這次變化的劇本"><option>未指定劇本</option>${S.worlds.map(w=>`<option>${esc(w.name)}</option>`).join('')}</select><button class="btn pri" data-sup="${c.id}/${t.id}">更新</button><button class="btn" data-sno="${t.id}">先不要</button>`:`<span class="note" style="margin:0">${esc(s.msg||'')}</span><button class="btn sm" data-sre="${c.id}/${t.id}">重新比對</button>`}</div>`;
+ const sk=Object.entries(t.skills||{});if(sk.length)h+=`<details style="margin-top:20px"><summary>技能（${sk.length}）</summary><dl class="kv">${sk.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(text(v))}</dd>`).join('')}</dl></details>`;
+ return h+chart(c,t)};
+
+/* 折線圖：只畫「曾經改變過」的項目；左右拖動垂直線查看每一次紀錄 */
+const off=new Set(),pick={};let charts={};
+const valOf=(e,key)=>{const m=key[0]==='S'?e.stats:e.skills;return m?String(m[key.slice(2)]??''):null}; // null＝那筆紀錄沒有存
+const changed=(H,i,key)=>{if(!i)return false;const a=valOf(H[i-1],key),b=valOf(H[i],key);return a!==null&&b!==null&&a!==b};
+function keysOf(H){const names=[...new Set(H.flatMap(e=>Object.keys(e.skills||{})))];
+ return [...STATS.map(k=>'S:'+k),...names.map(k=>'K:'+k)].filter(key=>H.some((_,i)=>changed(H,i,key)))}
+const colorOf=(key,keys)=>key[0]==='S'?`hsl(${STATS.indexOf(key.slice(2))*30} 65% 48%)`:`hsl(${Math.round(keys.filter(k=>k[0]==='K').indexOf(key)*137.5+15)%360} 65% 48%)`;
+function info(cid){const {H,keys,i}=charts[cid],e=H[i],dot=k=>`<span style="color:${colorOf(k,keys)}">●</span> ${esc(k.slice(2))}`;
+ const shown=keys.filter(k=>!off.has(k)),list=i?shown.filter(k=>changed(H,i,k)):shown.filter(k=>valOf(e,k));
+ const rows=list.map(k=>{const b=valOf(e,k);if(!i)return `<dt>${dot(k)}</dt><dd>${esc(b)}</dd>`;
+  const a=valOf(H[i-1],k),d=Number(b)-Number(a),num=a!==''&&b!==''&&Number.isFinite(d);
+  return `<dt>${dot(k)}</dt><dd>${esc(a||'—')} → <b>${esc(b||'移除')}</b>${num?` <span style="color:var(--mut)">（${d>0?'+':''}${d}）</span>`:''}</dd>`}).join('');
+ return `<div class="row" style="justify-content:space-between"><b>${esc(e.scn)}</b><span style="color:var(--mut)">${new Date(e.at).toLocaleDateString()}（${i+1}／${H.length}）</span></div>${rows?`<dl class="kv" style="margin-top:8px">${rows}</dl>`:'<p class="note" style="margin:8px 0 0">這次沒有改變</p>'}`}
+function chart(c,t){const H=t.history||[];if(!H.length)return '';
+ const keys=keysOf(H),shown=keys.filter(k=>!off.has(k)),num=(i,k)=>{const v=valOf(H[i],k);return v===null||v===''?NaN:Number(v)};
+ const edit=E(`<details><summary>修改每筆紀錄的劇本</summary>${H.map((e,i)=>`<label class="row" style="margin-top:8px"><span>${new Date(e.at).toLocaleDateString()}</span><input style="flex:1;width:0" value="${esc(e.scn)}" data-hs="${c.id}/${t.id}/${i}"></label>`).join('')}</details>`);
+ const title='<h3 style="margin:32px 0 10px">數值成長紀錄</h3>';
+ if(!keys.length)return title+'<p class="note">還沒有數值或技能改變。之後更新角色卡，變動的項目會畫在這裡。</p>'+edit;
+ const all=H.flatMap((_,i)=>shown.map(k=>num(i,k))).filter(Number.isFinite),lo=all.length?Math.max(0,Math.min(...all)-5):0,hi=all.length?Math.max(...all)+5:100;
+ const W=Math.max(300,Math.min(innerWidth-40,900)),X=i=>H.length<2?W/2:40+i*(W-56)/(H.length-1),Y=v=>200-(v-lo)/(hi-lo)*185;
+ const i=Math.min(pick[t.id]??H.length-1,H.length-1);charts[t.id]={H,keys,i,xs:H.map((_,j)=>X(j)),W};
+ let g=[lo,(lo+hi)/2,hi].map(v=>`<line x1="30" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="0" y="${Y(v)+4}" font-size="11" fill="var(--mut)">${Math.round(v)}</text>`).join('');
+ const step=Math.ceil(H.length/Math.floor((W-40)/40));
+ g+=H.map((e,j)=>{if((H.length-1-j)%step)return '';const d=new Date(e.at);return `<text x="${X(j)}" y="222" text-anchor="middle" font-size="11" fill="var(--mut)">${d.getMonth()+1}/${d.getDate()}</text>`}).join('');
+ g+=`<line data-cur x1="${X(i)}" x2="${X(i)}" y1="8" y2="206" stroke="var(--ink)" stroke-width="1.5"/>`;
+ for(const k of shown){const col=colorOf(k,keys),p=H.map((_,j)=>[j,num(j,k)]).filter(a=>Number.isFinite(a[1]));
+  g+=`<polyline fill="none" stroke="${col}" stroke-width="2" points="${p.map(([j,v])=>X(j)+','+Y(v)).join(' ')}"/>`;
+  g+=p.map(([j,v])=>`<circle cx="${X(j)}" cy="${Y(v)}" r="3.5" fill="${col}"/>`).join('')}
+ return `${title}<div class="checks"><button class="btn sm" data-sall="1">全部</button><button class="btn sm" data-sall="">清除</button>${keys.map(k=>`<label><input type="checkbox" data-sk="${esc(k)}" ${off.has(k)?'':'checked'}><span style="color:${colorOf(k,keys)}">●</span>${esc(k.slice(2))}</label>`).join('')}</div>
+ <svg data-chart="${t.id}" viewBox="0 0 ${W} 230" tabindex="0" role="slider" aria-label="成長紀錄，左右拖動或用方向鍵查看" aria-valuemin="1" aria-valuemax="${H.length}" aria-valuenow="${i+1}" style="display:block;width:100%;height:auto;margin-top:12px;touch-action:pan-y;user-select:none;cursor:ew-resize;outline:none">${g}</svg>
+ <div data-info="${t.id}" style="margin-top:10px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card)">${info(t.id)}</div>${edit}`}
+/* 垂直線只停在紀錄點上，沒有中間值 */
+function move(svg,i){const id=svg.dataset.chart,m=charts[id];if(!m)return;i=Math.max(0,Math.min(m.H.length-1,i));if(i===m.i)return;m.i=pick[id]=i;
+ const l=svg.querySelector('[data-cur]');l.setAttribute('x1',m.xs[i]);l.setAttribute('x2',m.xs[i]);svg.setAttribute('aria-valuenow',i+1);
+ document.querySelector(`[data-info="${id}"]`).innerHTML=info(id)}
+function drag(e){const svg=e.target.closest?.('[data-chart]');if(!svg)return;const m=charts[svg.dataset.chart];if(!m)return;
+ const r=svg.getBoundingClientRect(),x=(e.clientX-r.left)*m.W/r.width;
+ move(svg,m.xs.reduce((best,v,j)=>Math.abs(v-x)<Math.abs(m.xs[best]-x)?j:best,0))}
+document.addEventListener('pointerdown',drag);document.addEventListener('pointermove',drag);
+document.addEventListener('keydown',e=>{const svg=e.target.closest?.('[data-chart]'),d=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;if(!svg||!d)return;e.preventDefault();move(svg,charts[svg.dataset.chart].i+d)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sup],[data-sno],[data-sre],[data-sall]');if(!b)return;const d=b.dataset;
+ if(d.sall!==undefined){off.clear();if(!d.sall)document.querySelectorAll('[data-sk]').forEach(x=>off.add(x.dataset.sk))}
+ else if(d.sno)seen[d.sno]={url:seen[d.sno].url,msg:'這次沒有更新'};
+ else{const [cid,tid]=(d.sup||d.sre).split('/'),t=tabOf(cid,tid);if(d.sre)return check(t);
+  const s=seen[tid];t.stats={...t.stats,...s.diff};if(s.skills)t.skills=s.skills;snap(t,document.querySelector('[data-sscn]').value);delete pick[tid];seen[tid]={url:s.url,msg:'已更新'};save()}
+ render()});
+document.addEventListener('change',e=>{const d=e.target.dataset;
+ if(d.sk){e.target.checked?off.delete(d.sk):off.add(d.sk);render()}
+ else if(d.hs){const [c,t,i]=d.hs.split('/');tabOf(c,t).history[i].scn=e.target.value;save();render()}});
+})();
