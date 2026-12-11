@@ -193,6 +193,7 @@ function vGraphPage(){if(gScn!=='all'&&!W(gScn))gScn='all';const w=gScn==='all'?
  const shown=SEARCH.findGraph(cs),on=SEARCH.active('graph');
  if(shown.length){const g=graphData(w,shown);if(on){g.key+='-q';delete POS[g.key]}GR.push(g)}
  return `<section class="gpage"><div class="gtop"><h2>關係圖</h2>${cs.length?SEARCH.box('graph'):''}<div class="row">${sel}${E(`<button class="btn pri sm" data-t="link" data-k="${gScn}">${ic('plus')}牽線</button>`)}</div></div><div class="sres gres">${on?`<p class="sinfo" role="status" style="margin:0;padding:0 max(4vw,14px) 8px">顯示 ${shown.length} 位角色</p>`:''}${shown.length?`<div class="fig free" data-graph="w${w.id}${on?'-q':''}"><svg role="img" aria-label="角色關係圖"></svg>${gctl()}</div>`:empty(on?'沒有符合的角色。':'先加入角色，才能畫出關係圖。')}</div></section>`}
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.gav!==undefined){S.site.graphAvatar=t.checked;save();render()}});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.gsel!==undefined){gScn=t.value||'all';render()}});
 
 /* ---------- paro ---------- */
@@ -333,28 +334,34 @@ function cParo(c,w,t){const ps=w?w.paros:[];const vs=c.paros.filter(v=>ps.some(p
  ${o?`<h3 class="lkh">本體</h3>${lkCards([o])}`:''}`}
 
 /* ---------- settings ---------- */
+/* 設定頁的收合區塊：預設收起，重畫畫面時記住打開的 */
+const FOLD=new Set();
+const fold=(k,title,body)=>`<details class="fold" data-fold="${k}"${FOLD.has(k)?' open':''}><summary>${title}</summary>${body}</details>`;
+document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.fold;if(k){if(e.target.open)FOLD.add(k);else FOLD.delete(k)}},true);
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.in==='tpln'){const s=t.closest('details.fold')?.querySelector('summary');if(s)s.textContent=t.value||'未命名模板'}});
 function vSettings(){const s=S.site,presets=['#d7263d','#e2622b','#c99a06','#1f9d7a','#2f6fed','#7c4dff','#d6457f','#111111'];
  const by=new Blob([JSON.stringify(S)]).size,size=by<1048576?Math.max(1,Math.round(by/1024))+' KB':(by/1048576).toFixed(1)+' MB';
  return `<section class="band"><div class="sec-h"><h2 style="font-size:clamp(30px,5vw,44px)">設定</h2></div><div class="set">
  <section><h2>網站</h2><div class="g2"><label class="fl"><span>網站名稱</span><input value="${esc(s.title)}" data-in="site" data-k="title"></label><label class="fl"><span>副標題</span><input value="${esc(s.subtitle)}" data-in="site" data-k="subtitle" placeholder="例如：我的原創角色與世界"></label></div></section>
  <section><h2>外觀</h2><div class="fl"><span>重點色</span><div class="sw">${presets.map(p=>`<button style="background:${p}" class="${p.toLowerCase()===String(s.accent).toLowerCase()?'on':''}" data-act="accent" data-v="${p}" aria-label="重點色 ${p}"></button>`).join('')}<label class="cpick"><input type="color" value="${esc(s.accent)}" data-in="accentPick" aria-label="自訂重點色">自訂</label></div></div>
  <div class="fl"><span>主題</span><div class="seg">${[['auto','跟隨系統'],['light','淺色'],['dark','深色']].map(([k,l])=>`<button class="${s.theme===k?'on':''}" data-act="theme" data-v="${k}">${l}</button>`).join('')}</div></div>
+ <div class="fl"><span>關係圖</span><label class="ck"><input type="checkbox" data-gav ${s.graphAvatar===false?'':'checked'}>顯示角色頭像</label></div>
  <div class="demo"><span class="btn pri">主要按鈕</span><span class="tag acc">標籤</span><span class="ln">連結文字</span><span class="note" style="margin:0">預覽重點色</span></div></section>
  ${CARD.panel()}
- <section><h2>介面文字</h2><p class="note" style="margin:0">網站上的固定文字都可以換成你想要的說法。大部分標題在編輯模式下也能直接在頁面上點開修改。</p><div class="lblg">${L_DESC.map(([k,d])=>`<label class="fl"><span>${esc(d)}</span><input value="${esc(L(k))}" data-in="label" data-k="${k}" placeholder="${esc(DEF_L[k])}"></label>`).join('')}</div><div><button class="btn sm" data-act="resetLabels">還原預設文字</button></div></section>
- <section><div class="sec-h" style="margin:0"><h2>介紹模板</h2><button class="btn pri" data-act="addTpl">${ic('plus')}新增模板</button></div><p class="note" style="margin:0">建立角色時可選擇模板，也能在角色的介紹分類隨時套用。勾「長文」的欄位會以段落顯示。</p>
- <div class="tpls">${S.templates.map(t=>`<div class="tplc"><div class="trow"><input class="tn" value="${esc(t.name)}" data-in="tpln" data-t="${t.id}" aria-label="模板名稱"><span></span><button class="ib sm" data-act="delTpl" data-id="${t.id}" aria-label="刪除模板">${ic('trash')}</button></div><div data-sort="Tf" data-p="${t.id}" style="display:grid;gap:8px">${t.fields.map(f=>`<div class="trow" data-sid="${f.id}" style="grid-template-columns:auto minmax(0,1fr) auto auto">${grip()}<input value="${esc(f.label)}" data-in="tfl" data-t="${t.id}" data-f="${f.id}" aria-label="欄位名稱"><label class="ck"><input type="checkbox" ${f.long?'checked':''} data-in="tflong" data-t="${t.id}" data-f="${f.id}">長文</label><button class="ib sm" data-act="delTf" data-p="${t.id}" data-id="${f.id}" aria-label="刪除">${ic('trash')}</button></div>`).join('')}</div><div><button class="btn sm" data-act="addTf" data-t="${t.id}">${ic('plus')}新增欄位</button></div></div>`).join('')||empty('還沒有模板。')}</div></section>
+ <section>${fold('labels','<h2>介面文字</h2>',`<p class="note" style="margin:0">網站上的固定文字都可以換成你想要的說法。大部分標題在編輯模式下也能直接在頁面上點開修改。</p><div class="lblg">${L_DESC.map(([k,d])=>`<label class="fl"><span>${esc(d)}</span><input value="${esc(L(k))}" data-in="label" data-k="${k}" placeholder="${esc(DEF_L[k])}"></label>`).join('')}</div><div><button class="btn sm" data-act="resetLabels">還原預設文字</button></div>`)}</section>
+ <section>${fold('tpls','<h2>介紹模板</h2>',`<div><button class="btn pri" data-act="addTpl">${ic('plus')}新增模板</button></div><p class="note" style="margin:0">建立角色時可選擇模板，也能在角色的介紹分類隨時套用。勾「長文」的欄位會以段落顯示。</p>
+ <div class="tpls">${S.templates.map(t=>fold('tpl-'+t.id,esc(t.name)||'未命名模板',`<div class="tplc"><div class="trow"><input class="tn" value="${esc(t.name)}" data-in="tpln" data-t="${t.id}" aria-label="模板名稱"><span></span><button class="ib sm" data-act="delTpl" data-id="${t.id}" aria-label="刪除模板">${ic('trash')}</button></div><div data-sort="Tf" data-p="${t.id}" style="display:grid;gap:8px">${t.fields.map(f=>`<div class="trow" data-sid="${f.id}" style="grid-template-columns:auto minmax(0,1fr) auto auto">${grip()}<input value="${esc(f.label)}" data-in="tfl" data-t="${t.id}" data-f="${f.id}" aria-label="欄位名稱"><label class="ck"><input type="checkbox" ${f.long?'checked':''} data-in="tflong" data-t="${t.id}" data-f="${f.id}">長文</label><button class="ib sm" data-act="delTf" data-p="${t.id}" data-id="${f.id}" aria-label="刪除">${ic('trash')}</button></div>`).join('')}</div><div><button class="btn sm" data-act="addTf" data-t="${t.id}">${ic('plus')}新增欄位</button></div></div>`)).join('')||empty('還沒有模板。')}</div>`)}</section>
  <section><div class="sec-h" style="margin:0"><h2>${GUEST?'訪客模式':'Google 雲端硬碟'}</h2></div>${drivePanel()}</section>
- <section><h2>備份與檔案</h2><p class="note" style="margin:0">文字資料目前約 ${size}。備份檔只包含文字和圖片的雲端編號，${GUEST?'訪客模式新增的圖片會直接包含在備份檔裡。':'圖片本身留在雲端硬碟。'}</p>
-<div class="row"><button class="btn" data-act="exportJSON">匯出備份（.json）</button><button class="btn" data-act="importJSON">匯入備份</button><button class="btn" data-act="resetAll">清空所有角色與劇本</button></div></section>
+ <section><h2>備份與檔案</h2><p class="note" style="margin:0">文字資料目前約 ${size}。匯出的壓縮檔包含文字和圖片；匯入也支援舊的 .json 備份。</p>
+<div class="row"><button class="btn" data-act="exportJSON">匯出備份（含圖片 .zip）</button><button class="btn" data-act="exportText">只匯出文字（.json）</button><button class="btn" data-act="importJSON">匯入備份</button><button class="btn" data-act="resetAll">清空所有角色與劇本</button></div></section>
  </div></section>`}
 
 /* ---------- graph ---------- */
 function sim(st,ids,edges,fix){const n=ids.length;if(n<2){if(n)st[ids[0]]={x:0,y:0};return}
  for(let it=0;it<360;it++){const t=1-it/360,F={};ids.forEach(i=>F[i]={x:0,y:0});
-  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){const p=st[ids[a]],q=st[ids[b]];let dx=p.x-q.x,dy=p.y-q.y,d2=dx*dx+dy*dy;if(d2<1){dx=Math.random()-.5;dy=Math.random()-.5;d2=1}const d=Math.sqrt(d2),f=60000/d2;F[ids[a]].x+=dx/d*f;F[ids[a]].y+=dy/d*f;F[ids[b]].x-=dx/d*f;F[ids[b]].y-=dy/d*f}
-  edges.forEach(e=>{const p=st[e.a],q=st[e.b];if(!F[e.a]||!F[e.b]||e.a===e.b)return;const dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy)||1,f=(d-190)*.08;F[e.a].x+=dx/d*f;F[e.a].y+=dy/d*f;F[e.b].x-=dx/d*f;F[e.b].y-=dy/d*f});
-  ids.forEach(i=>{const p=st[i];F[i].x-=p.x*.02;F[i].y-=p.y*.02;const m=Math.hypot(F[i].x,F[i].y),cap=40*t+1,k=m>cap?cap/m:1;p.x+=F[i].x*k;p.y+=F[i].y*k});
+  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){const p=st[ids[a]],q=st[ids[b]];let dx=p.x-q.x,dy=p.y-q.y,d2=dx*dx+dy*dy;if(d2<1){dx=Math.random()-.5;dy=Math.random()-.5;d2=1}const d=Math.sqrt(d2),f=90000/d2;F[ids[a]].x+=dx/d*f;F[ids[a]].y+=dy/d*f;F[ids[b]].x-=dx/d*f;F[ids[b]].y-=dy/d*f}
+  edges.forEach(e=>{const p=st[e.a],q=st[e.b];if(!F[e.a]||!F[e.b]||e.a===e.b)return;const dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy)||1,f=(d-230)*.06;F[e.a].x+=dx/d*f;F[e.a].y+=dy/d*f;F[e.b].x-=dx/d*f;F[e.b].y-=dy/d*f});
+  ids.forEach(i=>{const p=st[i];F[i].x-=p.x*.015;F[i].y-=p.y*.015;const m=Math.hypot(F[i].x,F[i].y),cap=40*t+1,k=m>cap?cap/m:1;p.x+=F[i].x*k;p.y+=F[i].y*k});
   if(fix&&st[fix]){st[fix].x=0;st[fix].y=0}}}
 function Graph(host,g,o){o=o||{};const svg=host.querySelector('svg'),{key,nodes,edges,center}=g,st=POS[key]||(POS[key]={}),free=!!o.free,dom=key+(free?'-f':''),dense=nodes.length>40;
  const fresh=nodes.some(n=>!st[n.id]);
@@ -362,18 +369,20 @@ function Graph(host,g,o){o=o||{};const svg=host.querySelector('svg'),{key,nodes,
  if(fresh)sim(st,nodes.map(n=>n.id),edges,center);
  const pair=new Set(edges.map(e=>e.a+'>'+e.b));let T={k:1,tx:0,ty:0},touched=false,raf=0,minK=.35;
  /* 預覽人很多時圓點縮小；畫布裡縮小到看不清時先隱藏文字，放大才顯示 */
- const rad=()=>!free&&dense?10:(host.clientWidth<520?22:28);
+ const av=S.site.graphAvatar!==false,base=()=>av?(!free&&dense?10:(host.clientWidth<520?18:22)):6,rad=()=>base()*Math.max(.5,Math.min(1,T.k));
  const P=id=>({x:st[id].x*T.k+T.tx,y:st[id].y*T.k+T.ty});
- const paint=()=>{const r=rad(),showEl=!dense||T.k>=.6,showNl=!dense||T.k>=.45;let s=`<defs><marker id="ar-${dom}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="ah"/></marker><clipPath id="cp-${dom}"><circle r="${r}"/></clipPath></defs><g class="vw">`,lb='';
+ const paint=()=>{const r=rad(),showEl=T.k>=1||(edges.length<=(center?24:14)&&T.k>=.55),showNl=nodes.length<=36||T.k>=(dense?.6:.45);let s=`<defs><marker id="ar-${dom}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="ah"/></marker><clipPath id="cp-${dom}"><circle r="${r}"/></clipPath></defs><g class="vw">`,lb='';
   edges.forEach(e=>{if(e.a===e.b||!st[e.a]||!st[e.b])return;const a=P(e.a),b=P(e.b),dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;const off=!e.mutual&&pair.has(e.b+'>'+e.a)?44:0;
    const sx=a.x+ux*(r+3),sy=a.y+uy*(r+3),ex=b.x-ux*(r+(e.mutual?3:7)),ey=b.y-uy*(r+(e.mutual?3:7)),cx=(a.x+b.x)/2-uy*off,cy=(a.y+b.y)/2+ux*off;
    s+=`<path class="edge" d="M${sx.toFixed(1)} ${sy.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}"${e.mutual?'':` marker-end="url(#ar-${dom})"`}/>`;
    if(e.label&&showEl){const mx=.25*sx+.5*cx+.25*ex,my=.25*sy+.5*cy+.25*ey;lb+=`<text class="el" x="${mx.toFixed(1)}" y="${(my+4).toFixed(1)}">${esc(e.label)}</text>`}});
-  s+=lb+nodes.map(n=>{const p=P(n.id);return `<g class="nd${n.id===center?' ctr':''}" data-n="${n.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" tabindex="0" role="link" aria-label="${esc(n.name)}"><circle class="nb" r="${r+2}"/>${n.avatar?`<image href="${esc(U(n.avatar))}" x="${-r}" y="${-r}" width="${2*r}" height="${2*r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#cp-${dom})"/>`:`<text class="ni" y="${(r*.33).toFixed(1)}" style="font-size:${(r*.9).toFixed(0)}px">${esc(first(n.name))}</text>`}${showNl?`<text class="nl" y="${r+19}">${esc(n.name)}</text>`:''}</g>`}).join('')+'</g>';
+  s+=lb+nodes.map(n=>{const p=P(n.id),ctr=n.id===center;
+   const body=av?`<circle class="nb" r="${r.toFixed(1)}"/>${n.avatar?`<image href="${esc(U(n.avatar))}" x="${-r}" y="${-r}" width="${2*r}" height="${2*r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#cp-${dom})"/>`:`<text class="ni" y="${(r*.33).toFixed(1)}" style="font-size:${(r*.9).toFixed(0)}px">${esc(first(n.name))}</text>`}`:`<circle r="18" fill="transparent"/><circle class="gd" r="${(ctr?r*1.7:r).toFixed(1)}"/>`;
+   return `<g class="nd${ctr?' ctr':''}" data-n="${n.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" tabindex="0" role="link" aria-label="${esc(n.name)}">${body}${showNl?`<text class="nl" y="${(r+(av?15:ctr?22:17)).toFixed(1)}">${esc(n.name)}</text>`:''}</g>`}).join('')+'</g>';
   svg.innerHTML=s};
  const sched=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;paint()})};
  this.fit=force=>{const Wd=host.clientWidth,Hh=host.clientHeight;if(!Wd||!Hh)return;if(free&&touched&&!force){paint();return}
-  const ps=nodes.map(n=>st[n.id]),xs=ps.map(p=>p.x),ys=ps.map(p=>p.y);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),pad=rad()+46;
+  const ps=nodes.map(n=>st[n.id]),xs=ps.map(p=>p.x),ys=ps.map(p=>p.y);let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);if(center&&st[center]){const c=st[center],dx=Math.max(c.x-x0,x1-c.x),dy=Math.max(c.y-y0,y1-c.y);x0=c.x-dx;x1=c.x+dx;y0=c.y-dy;y1=c.y+dy}const pad=base()+40;
   let k=Math.min((Wd-pad*2)/((x1-x0)||1),(Hh-pad*2-24)/((y1-y0)||1),1.25);if(free)k=Math.max(k,minK);
   T={k,tx:Wd/2-(x0+x1)/2*k,ty:(Hh-24)/2-(y0+y1)/2*k+8};paint()};
  if(free){
@@ -769,7 +778,14 @@ function vScn(){const list=SEARCH.findWorlds(),on=SEARCH.active('scenarios');ret
 function wMedia(w){const h=Object.keys(KIND).flatMap(k=>all(k).filter(o=>o.x.scn===w.id).map(o=>card(k,o,1))).join('');return grid(h,'在圖片、故事、影片或 BGM 選這個劇本，就會收在這裡。')}
 function setCast(w,id,on){w.cast=(w.cast||[]).filter(x=>x!==id);if(on)w.cast.push(id)}
 function cTime(c,t){const h=S.worlds.flatMap(w=>w.events.filter(e=>e.chars.includes(c.id)).map(e=>`<li class="ev"><div class="dt">${esc(e.date)}</div><span class="dot"></span><div><a class="path" href="#w-${w.id}-timeline">${esc(w.name)}</a><h3>${esc(e.title)}</h3><div class="prose">${md(e.desc||'')}</div></div></li>`)).join('');return `<div class="sec-h">${H(c,t)}</div>${h?`<ol class="tl">${h}</ol>`:empty('到劇本的時間線新增事件並勾選這位角色。')}`}
-cRel=(c,t)=>{const list=S.chars.flatMap(a=>a.relations.filter(r=>(a===c||r.to===c.id)&&C(r.to)).map(r=>({a,r,o:a===c?C(r.to):a})));return `<div class="sec-h">${H(c,t)}${E(`<button class="btn pri" data-t="rel" data-k="${c.id}">${ic('plus')}新增關係</button>`)}</div>${list.length?list.map(({a,r,o})=>`<div class="rel"><a class="ra" href="#c-${o.id}">${pic(o.avatar,o.name)}</a><div><a class="nm" href="#c-${o.id}">${esc(o.name)}</a>　<b>${esc(r.label)}</b> <span class="w">${esc(scnName(r.scn)||'未指定劇本')}${r.mutual?'・雙向':a===c?'・我方看法':'・對方看法'}</span><p>${esc(r.note||'')}</p></div>${E(`<span><button class="ib sm" data-t="rel" data-k="${a.id}/${r.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-t="relDel" data-k="${a.id}/${r.id}" aria-label="刪除">${ic('trash')}</button></span>`)||'<span></span>'}</div>`).join(''):empty('還沒有關係。')}`};
+function relPreview(c,list){const map=new Map(),nodes=[c];
+ list.forEach(({a,r,o})=>{if(o.id===c.id)return;if(!nodes.includes(o))nodes.push(o);const to=a===c?o.id:c.id,k=a.id+'>'+to,e=map.get(k);if(e){e.label+='／'+r.label;e.mutual=e.mutual||!!r.mutual}else map.set(k,{a:a.id,b:to,label:r.label,mutual:!!r.mutual})});
+ if(nodes.length<2)return '';
+ const key='c'+c.id,n=nodes.length-1,R=Math.max(190,n*110/(Math.PI*2));
+ if(!POS[key]||nodes.some(x=>!POS[key][x.id])||Object.keys(POS[key]).length!==nodes.length){const st=POS[key]={};st[c.id]={x:0,y:0};nodes.slice(1).forEach((x,i)=>{const g=i/n*Math.PI*2;st[x.id]={x:Math.cos(g)*R,y:Math.sin(g)*R}})}
+ GR.push({key,nodes,edges:[...map.values()],center:c.id});
+ return `<h3 style="margin:28px 0 10px">關係預覽</h3><div class="fig" data-graph="${key}" data-title="${esc(c.name)}的關係圖"><svg role="img" aria-label="${esc(c.name)}的關係圖"></svg></div>`}
+cRel=(c,t)=>{const list=S.chars.flatMap(a=>a.relations.filter(r=>(a===c||r.to===c.id)&&C(r.to)).map(r=>({a,r,o:a===c?C(r.to):a})));return `<div class="sec-h">${H(c,t)}${E(`<button class="btn pri" data-t="rel" data-k="${c.id}">${ic('plus')}新增關係</button>`)}</div>${list.length?list.map(({a,r,o})=>`<div class="rel"><a class="ra" href="#c-${o.id}">${pic(o.avatar,o.name)}</a><div><a class="nm" href="#c-${o.id}">${esc(o.name)}</a>　<b>${esc(r.label)}</b> <span class="w">${esc(scnName(r.scn)||'未指定劇本')}${r.mutual?'・雙向':a===c?'・我方看法':'・對方看法'}</span><p>${esc(r.note||'')}</p></div>${E(`<span><button class="ib sm" data-t="rel" data-k="${a.id}/${r.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-t="relDel" data-k="${a.id}/${r.id}" aria-label="刪除">${ic('trash')}</button></span>`)||'<span></span>'}</div>`).join(''):empty('還沒有關係。')}${relPreview(c,list)}`};
 const parse0=parse;parse=h=>{const k=(h||'').replace(/^#/,'');return ['library','characters','scenarios','graph'].includes(k)?{v:k}:parse0(h)};
 const NAV=[['library','資料庫'],['characters','角色'],['scenarios','劇本'],['graph','關係圖']];
 const top0=topbar;topbar=()=>top0().replace('<div class="tools">','<div class="tools">'+NAV.map(([k,l])=>`<a class="btn sm nav${R.v===k?' on':''}" href="#${k}"${R.v===k?' aria-current="page"':''}>${l}</a>`).join(''));
@@ -786,11 +802,11 @@ for(const [name,type] of [['gal',1],['art',0]]){const f0=type?galForm:artForm;co
 let player,pw=300;
 document.head.insertAdjacentHTML('beforeend',`<style>
 .mp{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:50;width:min(var(--w),calc(100vw - 24px));background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
-.mp-h{display:flex;align-items:center;gap:8px;padding-left:26px;margin-bottom:6px}
+.mp-h{display:flex;align-items:center;gap:8px;padding-left:4px;margin-bottom:6px}
 .mp-h b{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
 .mp-h .btn,.mp-h .ib{flex:none}
-.mp-grip{position:absolute;left:0;top:0;width:34px;height:42px;display:grid;place-items:center;border:0;background:none;color:var(--mut);cursor:nwse-resize;touch-action:none;padding:0}
-.mp-grip::before{content:"";width:11px;height:11px;border-left:2px solid currentColor;border-top:2px solid currentColor;border-radius:3px 0 0 0}
+.mp-grip{position:absolute;left:0;top:0;width:22px;height:22px;display:grid;place-items:center;border:0;background:none;color:var(--mut);cursor:nwse-resize;touch-action:none;padding:0}
+
 .mp audio{width:100%;display:block}
 .mp.sizing iframe{pointer-events:none}
 .mp-eq{display:none;flex:none;height:18px;align-items:flex-end;gap:2px}
@@ -845,7 +861,7 @@ function addMedia(t,done){const names=new Map(); // 網址 → 標題
    const bad=got.filter(x=>!x).length;st.textContent=bad?`有 ${bad} 個連結抓不到標題，可以自己填`:'標題已帶入，可以自己修改'},300)})}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const a=b.dataset.t,k=b.dataset.k||'';const [cid,tid,id]=k.split('/');const c=cid&&C(cid),t=c&&tid&&tabOf(cid,tid),x=t&&t.items.find(i=>i.id===id);const done=()=>{save();render()};
  if(a==='kind'){fk=k;render()}
- else if(a==='cast'){const w=W(k);modal({title:'選擇參加角色',body:S.chars.length?`<div class="checks">${S.chars.map(c=>`<label><input type="checkbox" value="${c.id}" ${(w.cast||[]).includes(c.id)?'checked':''}>${esc(c.name)}</label>`).join('')}</div>`:'<p>還沒有角色。</p>',onOk:f=>{f.querySelectorAll('input').forEach(b=>setCast(w,b.value,b.checked));done()}})}
+ else if(a==='cast'){const w=W(k);modal({title:'選擇參加角色',body:S.chars.length?`<div class="pick castpick"><input type="text" class="cq" placeholder="打名字找角色" aria-label="打名字找角色" autocomplete="off" spellcheck="false"><div class="plist" hidden></div><p class="note csum" role="status" style="margin:0" hidden></p></div><div class="checks">${S.chars.map(c=>`<label><input type="checkbox" value="${c.id}" ${(w.cast||[]).includes(c.id)?'checked':''}>${esc(c.name)}</label>`).join('')}</div>`:'<p>還沒有角色。</p>',onOk:f=>{f.querySelectorAll('input[type=checkbox]').forEach(b=>{if(b.checked!==(w.cast||[]).includes(b.value))setCast(w,b.value,b.checked)});done()}})}
  else if(a==='link'){const list=k==='all'?S.chars:charsOf(k);if(S.chars.length<2||!list.length){toast('請先加入角色（至少要有兩位）');return}modal({title:'從哪位角色牽線？',ok:'下一步',body:fld('角色',`<select name="from">${list.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>`),onOk:f=>{relForm(vals(f).from,null,k==='all'?'':k)}})}
  else if(a==='rel')relForm(cid,tid);
  else if(a==='relDel')confirmDel(()=>{c.relations=c.relations.filter(r=>r.id!==tid);done()});

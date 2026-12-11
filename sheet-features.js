@@ -42,11 +42,30 @@ function records(c){const list=[...(c.records||[])].sort((a,b)=>String(a.date).l
  return `<div class="long"><div><h3>經歷過的劇本</h3>${list.map(r=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px"><span>${esc(dot(r.date))}</span><b>${tag(r.w,r.name)}</b>${r.kp?`<span>KP：${esc(r.kp)}</span>`:''}${E(`<span style="margin-left:auto"><button class="ib sm" data-rec="${c.id}/${r.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-rdel="${c.id}/${r.id}" aria-label="刪除">${ic('trash')}</button></span>`)}</div>${r.reward?`<div style="margin-top:4px;white-space:pre-wrap"><span style="color:var(--mut)">獎勵：</span>${esc(r.reward)}</div>`:''}${r.desc?`<div style="margin-top:4px;white-space:pre-wrap"><span style="color:var(--mut)">描述：</span>${esc(r.desc)}</div>`:''}</div>`).join('')}${rest.length?`<div class="chips">${rest.map(w=>tag(w.id)).join('')}</div>`:''}${!list.length&&!rest.length?'<p class="note">還沒有紀錄</p>':''}${E(`<div class="row" style="margin-top:12px"><button class="btn sm pri" data-rec="${c.id}">${ic('plus')}新增紀錄</button><button class="btn sm" data-mod="${c.id}">選擇劇本標籤</button></div>`)}</div></div>`}
 const tb=tabBody;tabBody=(c,t,i)=>{if(t.type!=='intro')return tb(c,t,i);if(EDIT)migrate(c);const h=tb(c,t,i),k=h.lastIndexOf('<div class="long"><div><h3>經歷過的模組');return (k<0?h:h.slice(0,k))+records(c)};
 function recForm(c,r){const d=new Date(),today=iso(`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`);
- const dl=(id,a)=>`<datalist id="${id}">${[...new Set(a.filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`;
- const li=(n,v,id,ph)=>`<input name="${n}" value="${esc(v)}" list="${id}" placeholder="${ph}">`;
- modal({title:r?'編輯紀錄':'新增紀錄',body:fld('日期',`<input type="date" name="date" value="${esc(r?r.date:today)}">`)+fld('劇本',li('name',r?(W(r.w)?.name||r.name):'','dlS','選擇或輸入新劇本'))+fld('KP',li('kp',r?.kp||'','dlK','選擇或輸入'))+fld('獎勵',inp('reward',r?.reward||''))+fld('描述',`<textarea name="desc" rows="3">${esc(r?.desc||'')}</textarea>`)+dl('dlS',S.worlds.map(w=>w.name))+dl('dlK',S.chars.flatMap(c=>(c.records||[]).map(r=>r.kp))),
+ const box=(k,label,n,v,ph)=>`<div class="fl"><span>${label}</span><div class="pick combo" data-combo="${k}"><input type="text" name="${n}" value="${esc(v)}" placeholder="${ph}" aria-label="${label}" autocomplete="off" spellcheck="false"><div class="plist" hidden></div></div></div>`;
+ const el=modal({title:r?'編輯紀錄':'新增紀錄',body:fld('日期',`<input type="date" name="date" value="${esc(r?r.date:today)}">`)+box('s','劇本','name',r?(W(r.w)?.name||r.name):'','打名字找劇本')+box('k','KP','kp',r?.kp||'','點一下選擇，或直接輸入')+fld('獎勵',inp('reward',r?.reward||''))+fld('描述',`<textarea name="desc" rows="3">${esc(r?.desc||'')}</textarea>`),
  onOk:f=>{const v=vals(f),name=v.name.trim();if(!need(name,'請填寫劇本'))return false;const o={date:v.date||r?.date||'',name,w:world(c,name),kp:v.kp,reward:v.reward,desc:v.desc};
-  if(r)Object.assign(r,o);else(c.records||=[]).push({id:uid(),...o});save();render()}})}
+  if(r)Object.assign(r,o);else(c.records||=[]).push({id:uid(),...o});save();render()}});
+ combo(el,'s',S.worlds.map(w=>w.name),true);
+ combo(el,'k',S.chars.flatMap(c=>(c.records||[]).map(r=>r.kp)),false)}
+/* 搜尋下拉框。single：打字才出現選項，選一個後變成標籤，按 × 才能重選 */
+function combo(el,k,all,single){const p=el.querySelector(`[data-combo="${k}"]`),q=p.querySelector('input'),list=p.querySelector('.plist'),names=[...new Set(all.map(x=>String(x||'').trim()).filter(Boolean))];
+ const opt=(v,tip,text)=>`<button type="button" class="sopt" data-v="${esc(v)}"><span>${esc(text||v)}</span><em>${tip}</em></button>`;
+ const show=()=>{const t=q.value.trim().toLowerCase(),typed=single||!names.includes(q.value.trim());
+  const hit=names.filter(n=>!t||!typed||n.toLowerCase().includes(t));
+  let h=single&&!t?'':hit.slice(0,30).map(n=>opt(n,single?'＋ 新增':'')).join('');
+  if(single&&t&&!names.some(n=>n.toLowerCase()===t))h+=opt(q.value.trim(),'＋ 新增',`新劇本「${q.value.trim()}」`);
+  list.innerHTML=h;list.hidden=!h};
+ const pick=v=>{q.value=v;list.hidden=true;if(!single)return;q.hidden=true;
+  p.insertAdjacentHTML('afterbegin',`<div class="picked"><span>${esc(v)}</span><button type="button" class="ib sm" data-clear aria-label="移除">${ic('x')}</button></div>`)};
+ q.addEventListener('input',show);
+ if(!single){q.addEventListener('focus',show);q.addEventListener('click',show)}
+ q.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==q&&!list.contains(document.activeElement))list.hidden=true},150));
+ q.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();const b=list.querySelector('.sopt');if(!e.isComposing&&!list.hidden&&b)pick(b.dataset.v)});
+ list.addEventListener('mousedown',e=>e.preventDefault());
+ p.addEventListener('click',e=>{const b=e.target.closest('.sopt');if(b){e.preventDefault();pick(b.dataset.v)}
+  else if(e.target.closest('[data-clear]')){p.querySelector('.picked').remove();q.value='';q.hidden=false;q.focus()}});
+ if(single&&q.value)pick(q.value)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rec],[data-rdel]');if(!b)return;const [cid,id]=(b.dataset.rec||b.dataset.rdel).split('/'),c=C(cid),r=(c.records||[]).find(r=>r.id===id);
  if(b.dataset.rec)recForm(c,r);else confirmDel(()=>{c.records=c.records.filter(x=>x!==r);save();render()})});
 /* 新增角色：在標籤下加上角色卡連結 */

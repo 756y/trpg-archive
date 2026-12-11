@@ -187,15 +187,20 @@ main{min-height:60vh}
 .chip:hover{background:var(--acs)}
 .chip .a{width:26px;height:26px;border-radius:50%;overflow:hidden;flex:none}.chip .a img{width:100%;height:100%;object-fit:cover;display:block}
 
+.fold>summary{cursor:pointer;font:700 17px var(--serif);min-height:44px;display:list-item;line-height:44px}
+.fold>div>h3:first-child{display:none}.fold>summary>h2{display:inline;margin:0}.fold>p,.fold>div{margin-bottom:12px}
+.combo .picked{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 4px 14px;border:1px solid var(--line);border-radius:12px}
+.combo [hidden]{display:none}
 /* graph */
 .fig{position:relative;height:clamp(380px,62vh,660px);border:1px solid var(--line);border-radius:var(--r);background:var(--card);overflow:hidden;margin-bottom:28px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%;-webkit-user-select:none;user-select:none}
-.edge{fill:none;stroke:var(--mut);stroke-width:1.3;opacity:.75}.ah{fill:var(--mut)}
-.el{font:12px var(--sans);fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--card);stroke-width:5px;stroke-linejoin:round}
-.nd{cursor:pointer;touch-action:none}.nb{fill:var(--soft);stroke:var(--line);stroke-width:2}
-.nd:hover .nb{stroke:var(--ac)}.ctr .nb{stroke:var(--ac);stroke-width:3}
+.edge{fill:none;stroke:var(--mut);stroke-width:1;opacity:.35}.ah{fill:var(--mut);opacity:.55}
+.gd{fill:var(--mut);stroke:var(--card);stroke-width:2}.nd:hover .gd,.ctr .gd{fill:var(--ac)}
+.el{font:11px var(--sans);fill:var(--mut);text-anchor:middle;paint-order:stroke;stroke:var(--card);stroke-width:5px;stroke-linejoin:round}
+.nd{cursor:pointer;touch-action:none}.nb{fill:var(--soft);stroke:none}
+.nd:hover .nb{stroke:var(--ac)}.ctr .nb{stroke:var(--ac);stroke-width:2}
 .ni{fill:var(--mut);text-anchor:middle;font-family:var(--serif);font-weight:700}
-.nl{font:500 13px var(--sans);fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--card);stroke-width:5px;stroke-linejoin:round}
+.nl{font:400 12px var(--sans);fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--card);stroke-width:5px;stroke-linejoin:round}
 .rels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:30px}
 .rels h3{font:700 17px var(--serif);margin:0 0 6px}
 .rel{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -547,5 +552,6 @@ html{scroll-padding-top:156px}
 <script src="sheet-features.js"></script>
 <script src="timeline.js"></script>
 <script src="login.js"></script>
+<script src="backup.js"></script>
 </body>
 </html>

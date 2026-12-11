@@ -61,7 +61,7 @@ function block(k,title){const s=cfg(k),sel=s.items.map(x=>x.id),rest=options(k).
  ${rest.length?`<div class="fl"><span>點一下加入</span><div class="cadd">${rest.map(([id,l])=>`<button type="button" class="chip" data-cc="add" data-k="${k}" data-v="${esc(id)}">＋ ${esc(l)}</button>`).join('')}</div></div>`:''}
  ${seg('flow',[['lines','一項一行'],['inline','排在同一行']],'換行方式')}${seg('ratio',RATIOS[k],'圖片比例')}${seg('align',[['left','靠左'],['center','置中']],'文字對齊')}${seg('label',[['false','只顯示內容'],['true','加上項目名稱']],k==='chars'?'項目名稱（例如「年齡：25」）':'項目名稱（例如「作者：某某」）')}
  <div><button type="button" class="btn sm" data-cc="reset" data-k="${k}">還原預設</button></div></div>`}
-const panel=()=>`<section><h2>卡片顯示</h2><p class="note" style="margin:0">決定角色和劇本的縮圖要放哪些資料。沒有填的項目會自動略過；列表模式固定用圓形或橫式小圖，不放角色頭像。</p>${block('chars','角色卡片')}${block('worlds','劇本卡片')}</section>`;
+const panel=()=>`<section><h2>卡片顯示</h2>${fold('chars','角色卡片',block('chars','角色卡片'))}${fold('worlds','劇本卡片',block('worlds','劇本卡片'))}</section>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(!b||b.disabled)return;const {cc,k,v}=b.dataset;
  if(cc==='reset'){if(S.site.card)delete S.site.card[k]}
  else{const s=own(k),i=+v;
