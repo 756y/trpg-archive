@@ -426,6 +426,33 @@ const newTab = (type, name) => ({
 const arr = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x === 'object').map(x => Object.assign({
     id: uid()
 }, x));
+/* 修復：圖片等分類若被舊版程式誤存成「自由文字」，依內容或名稱改回原本的類型 */
+function fixTab(t) {
+    if (!t || (t.type !== 'text' && TYPES[t.type]) || String(t.body || '').trim())
+        return t;
+    const items = Array.isArray(t.items) ? t.items.filter(x => x && typeof x === 'object') : [],
+    byName = Object.keys(TYPES).find(k => k !== 'text' && TYPES[k].name === t.name) || (t.name === '委託圖庫' ? 'gallery' : '');
+    let type = '';
+    if (t.stats)
+        type = 'sheet';
+    else if (items.some(x => x.img))
+        type = byName === 'sprites' ? 'sprites' : 'gallery';
+    else if (items.some(x => x.url))
+        type = byName === 'bgm' || items.some(x => x.lyrics) ? 'bgm' : 'video';
+    else if (items.length)
+        type = 'articles';
+    else
+        type = byName;
+    return type && TYPES[type] ? Object.assign({}, t, {
+        type
+    }) : t
+}
+function fixTabs(list) {
+    const out = arr(list).map(fixTab);
+    /* 只能有一個的分類：丟掉多出來的空白分頁 */
+    const full = t => (t.items || []).length || t.stats;
+    return out.filter(t => !(TYPES[t.type]?.unique && !full(t) && out.some(o => o !== t && o.type === t.type && full(o))))
+}
 function norm(d) {
     d = d && typeof d === 'object' ? d : {};
     d.site = Object.assign({
@@ -435,7 +462,7 @@ function norm(d) {
         theme: 'auto'
     }, d.site || {});
     d.labels = Object.assign({}, DEF_L, d.labels || {});
-    d.defaultTabs = Array.isArray(d.defaultTabs) ? d.defaultTabs.filter(t => t && TYPES[t.type]).map(t => t.type === 'gallery' && t.name === '委託圖庫' ? Object.assign({}, t, {
+    d.defaultTabs = Array.isArray(d.defaultTabs) ? d.defaultTabs.map(fixTab).filter(t => t && TYPES[t.type]).map(t => t.type === 'gallery' && t.name === '委託圖庫' ? Object.assign({}, t, {
         name: '圖庫'
     }) : t) : null;
     d.templates = arr(d.templates).map(
@@ -518,7 +545,7 @@ function norm(d) {
                 g.items = arr(c.gallery);
                 a.items = arr(c.articles)
             }
-            o.tabs = arr(o.tabs).map(
+            o.tabs = fixTabs(o.tabs).map(
                 t => Object.assign(
                     {},
                     t,
