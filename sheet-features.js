@@ -8,7 +8,7 @@ if(typeof STATS!=='undefined'&&Array.isArray(STATS)){
 }
 const MAP={STR:'力量',CON:'體質',SIZ:'體型',DEX:'敏捷',APP:'外貌',INT:'智力',POW:'意志',EDU:'教育',HP:'HP',MP:'MP',SAN:'SAN',LUCK:'幸運'};
 const statsOf=d=>Object.fromEntries(STATS.map(k=>[k,String(d.attributes?.[MAP[k]]??'').trim()]));
-const FIELDS=[['player','PL'],['occupation','職業'],['age','年齡'],['gender','性別'],['nationality','國籍'],['birthplace','出身'],['residence','居住地'],['description','形象描述',1],['backstory','背景故事',1],['personality','性格特徵',1],['beliefs','思想與信念',1],['importantPeople','重要之人與理由',1],['importantPlaces','意義非凡之地',1],['possessions','寶貴之物',1],['injuries','傷勢與傷痕',1],['phobias','恐懼症與狂躁症',1],['items','隨身物品',1],['documentLinks','相關文件',1]];
+const FIELDS=[['player','PL'],['occupation','職業'],['age','年齡'],['gender','性別'],['nationality','國籍'],['birthplace','出身'],['residence','居住地'],['description','形象描述',1],['backstory','背景故事',1],['personality','性格特徵',1],['beliefs','思想與信念',1],['importantPeople','重要之人與理由',1],['importantPlaces','意義非凡之地',1],['possessions','寶貴之物',1],['injuries','傷勢與傷痕',1],['phobias','恐懼症與狂躁症',1],['items','隨身物品',1]];
 const norml=l=>l.replace(/[.．\s　]/g,'').toUpperCase();
 const text=v=>Array.isArray(v)?v.map(text).filter(Boolean).join('\n'):v&&typeof v==='object'?Object.values(v).map(text).filter(Boolean).join('｜'):String(v??'').trim();
 const skillsOf=o=>Object.fromEntries(Object.entries(o||{}).map(([k,v])=>[k,text(v)]));
@@ -18,7 +18,9 @@ function apply(c,d,url){
   if(!f)c.fields.push({id:uid(),label,value:v,long:!!long});else if(!f.value)f.value=v}
  (d.scenarioHistory||[]).forEach(r=>addRec(c,r.date,r.name,r.kp,r.reward,r.description));
  let t=c.tabs.find(t=>t.type==='sheet');if(!t)c.tabs.push(t=newTab('sheet',TYPES.sheet.name));
- t.items=[{id:uid(),title:d.name||c.name,url}];t.stats=statsOf(d);t.skills=d.skills||{};t.history=[];snap(t,'建立角色');
+ t.items=[{id:uid(),title:d.name||c.name,url}];
+ const did=u=>(/\/d\/([\w-]+)/.exec(u||'')||[])[1]||u;
+ for(const l of d.documentLinks||[])if(!t.items.some(x=>did(x.url)===did(l.url)))t.items.push({id:uid(),title:l.name||'Word 文件',url:l.url});t.stats=statsOf(d);t.skills=d.skills||{};t.history=[];snap(t,'建立角色');
 }
 /* 經歷模組：日期｜劇本｜KP｜獎勵｜描述 */
 const iso=v=>{v=String(v||'').trim();let m=/^Date\((\d+),(\d+),(\d+)/.exec(v);if(m)m=[0,m[1],+m[2]+1,m[3]];else m=/^(\d{4})\D(\d{1,2})\D(\d{1,2})日?$/.exec(v);return m?`${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`:v};
@@ -40,7 +42,16 @@ function migrate(c){if(!c.tabs.some(t=>t.type==='sheet'&&(t.items||[]).some(l=>i
 function records(c){const list=[...(c.records||[])].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
  const rest=scnsOf(c).filter(w=>!list.some(r=>r.w===w.id)),tag=(id,n)=>W(id)?`<a class="chip" style="padding-left:12px" href="#w-${id}">${esc(W(id).name)}</a>`:esc(n);
  return `<div class="long"><div><h3>經歷過的劇本</h3>${list.map(r=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px"><span>${esc(dot(r.date))}</span><b>${tag(r.w,r.name)}</b>${r.kp?`<span>KP：${esc(r.kp)}</span>`:''}${E(`<span style="margin-left:auto"><button class="ib sm" data-rec="${c.id}/${r.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-rdel="${c.id}/${r.id}" aria-label="刪除">${ic('trash')}</button></span>`)}</div>${r.reward?`<div style="margin-top:4px;white-space:pre-wrap"><span style="color:var(--mut)">獎勵：</span>${esc(r.reward)}</div>`:''}${r.desc?`<div style="margin-top:4px;white-space:pre-wrap"><span style="color:var(--mut)">描述：</span>${esc(r.desc)}</div>`:''}</div>`).join('')}${rest.length?`<div class="chips">${rest.map(w=>tag(w.id)).join('')}</div>`:''}${!list.length&&!rest.length?'<p class="note">還沒有紀錄</p>':''}${E(`<div class="row" style="margin-top:12px"><button class="btn sm pri" data-rec="${c.id}">${ic('plus')}新增紀錄</button><button class="btn sm" data-mod="${c.id}">選擇劇本標籤</button></div>`)}</div></div>`}
-const tb=tabBody;tabBody=(c,t,i)=>{if(t.type!=='intro')return tb(c,t,i);if(EDIT)migrate(c);const h=tb(c,t,i),k=h.lastIndexOf('<div class="long"><div><h3>經歷過的模組');return (k<0?h:h.slice(0,k))+records(c)};
+/* 舊資料：把「相關文件」欄裡的連結搬進角色卡連結（同一份文件只留一筆），再刪掉該欄；整個網站只掃一次 */
+const docId=u=>(/\/d\/([\w-]+)/.exec(u||'')||[])[1]||u;
+function moveDocs(c){const i=(c.fields||[]).findIndex(f=>norml(f.label)==='相關文件');if(i<0)return false;
+ const rows=String(c.fields[i].value||'').split('\n').map(l=>{const m=/(https?:\/\/[^\s"'<>\\｜]+)(?:\s*｜\s*(.+))?/.exec(l);return m&&{url:m[1].replace(/[),.;，。、）]+$/,''),name:(m[2]||'').trim()}}).filter(Boolean);
+ let t=c.tabs.find(t=>t.type==='sheet');
+ if(rows.length){if(!t){t=newTab('sheet',TYPES.sheet.name);c.tabs.push(t)}t.items=t.items||[];
+  for(const r of rows)if(!t.items.some(x=>docId(x.url)===docId(r.url)))t.items.push({id:uid(),title:r.name||'Word 文件',url:r.url})}
+ c.fields.splice(i,1);return true}
+let swept=0;
+const tb=tabBody;tabBody=(c,t,i)=>{if(!swept&&S.chars){swept=1;if(S.chars.map(moveDocs).some(Boolean))save()}if(t.type!=='intro')return tb(c,t,i);if(EDIT)migrate(c);const h=tb(c,t,i),k=h.lastIndexOf('<div class="long"><div><h3>經歷過的模組');return (k<0?h:h.slice(0,k))+records(c)};
 function recForm(c,r){const d=new Date(),today=iso(`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`);
  const box=(k,label,n,v,ph)=>`<div class="fl"><span>${label}</span><div class="pick combo" data-combo="${k}"><input type="text" name="${n}" value="${esc(v)}" placeholder="${ph}" aria-label="${label}" autocomplete="off" spellcheck="false"><div class="plist" hidden></div></div></div>`;
  const el=modal({title:r?'編輯紀錄':'新增紀錄',body:fld('日期',`<input type="date" name="date" value="${esc(r?r.date:today)}">`)+box('s','劇本','name',r?(W(r.w)?.name||r.name):'','打名字找劇本')+box('k','KP','kp',r?.kp||'','點一下選擇，或直接輸入')+fld('獎勵',inp('reward',r?.reward||''))+fld('描述',`<textarea name="desc" rows="3">${esc(r?.desc||'')}</textarea>`),

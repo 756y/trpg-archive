@@ -455,17 +455,36 @@ async function read(url){const info=spreadsheetInfo(url);if(!info)throw new Erro
   const supplemental=await readScenarioAndRelations(info);
   imported.scenarioHistory=supplemental.scenarioHistory;
   imported.relatedPeople=supplemental.relatedPeople;
-  // 背景欄位如果實際存的是 Google 文件網址，轉存至原本的文件連結欄位，不把 URL 當背景文字。
-  const backgroundUrl=String(imported.backstory||'').trim();
+  // 背景欄位若貼的是 Word／Google 文件連結：轉成角色卡連結，不當背景文字。
+  // 同一份文件只留一筆（以文件 ID 判斷，不比對整串網址，避免結尾符號不同而重複）。
+  const DOC_RE=/https?:\/\/(?:docs\.google\.com\/document\/d\/|drive\.google\.com\/file\/d\/)([\w-]+)[^\s"'<>\\]*/ig;
   const docUrls=[];
-  if(/^https?:\/\/(?:docs\.google\.com\/document\/|drive\.google\.com\/file\/)/i.test(backgroundUrl)){
-   docUrls.push({url:backgroundUrl,name:''});imported.backstory='';
+  const tidyName=s=>String(s||'').replace(/^[\s\u3000]+|[\s\u3000:：|｜\-–—>＞→（(]+$/g,'').slice(0,60);
+  const addDoc=(rawUrl,id,name,fallback)=>{
+   const old=docUrls.find(d=>d.id===id);
+   if(old){if(!old.name&&name)old.name=name;return}
+   docUrls.push({id,url:rawUrl.replace(/[),.;，。、）]+$/,''),name:name||'',fallback});
+  };
+  const scanDocs=(text,fallback)=>{
+   let last=0;
+   for(const m of String(text||'').matchAll(DOC_RE)){
+    const before=String(text).slice(last,m.index).split('\n').pop();last=m.index+m[0].length;
+    const name=tidyName(before);
+    addDoc(m[0],m[1],name.length<=40?name:'',fallback);
+   }
+  };
+  const bs=String(imported.backstory||'');
+  if(DOC_RE.test(bs)){
+   DOC_RE.lastIndex=0;
+   scanDocs(bs,'背景故事');
+   const left=bs.replace(DOC_RE,'').replace(/[ \t]+\n/g,'\n').trim();
+   // 剩下的只是「標題＋網址」這種短短一行時，一併視為連結名稱，不留在背景文字裡
+   imported.backstory=(/[\p{L}\p{N}]/u.test(left)&&(left.length>40||left.includes('\n')))?left:'';
   }
-  for(const value of Object.values(usedResponse?.table?.rows||[]).flatMap(row=>(row?.c||[]).map(cell=>String(cell?.v??cell?.f??'')))){
-   const matches=String(value).match(/https?:\/\/(?:docs\.google\.com\/(?:document|spreadsheets)\/d\/[\w-]+[^\s"<>]*)/ig)||[];
-   for(const urlValue of matches){if(/^https?:\/\/docs\.google\.com\/document\//i.test(urlValue)&&!docUrls.some(item=>item.url===urlValue))docUrls.push({url:urlValue,name:''});}
-  }
-  imported.documentLinks=docUrls;
+  DOC_RE.lastIndex=0;
+  for(const row of (usedResponse?.table?.rows||[]))for(const cell of (row?.c||[]))scanDocs(String(cell?.v??cell?.f??''),'Word 文件');
+  const docs=docUrls.map(d=>({url:d.url,name:d.name||d.fallback}));
+  imported.documentLinks=docs;
   return imported}
 window.readCharacterSheet=read;window.isSheetUrl=u=>!!spreadsheetInfo(u);
 })();
