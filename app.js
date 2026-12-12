@@ -796,14 +796,14 @@ function vHome() {
     const ws = S.worlds;
     return `<section class="hero"><h1>${ed('site:title', S.site.title)}</h1>${S.site.subtitle || EDIT ? `<p>${ed('site:subtitle',
     S.site.subtitle)}</p>` : ''}<div class="stat"><div class="jmp" data-act="jump" data-to="home-worlds" role="link" tabindex="0"><b>${ws.length}</b>${ed('label:worldCount', L('worldCount'))}</div><div class="jmp" data-act="jump" data-to="home-chars" role="link" tabindex="0"><b>${S.chars.length}</b>${ed('label:charCount', L('charCount'))}</div></div>${S.sample && EDIT ? '<p class="smp">目前是範例內容。虛線框起來的文字都可以直接點開修改；卡片右上角的把手可以拖曳排序。</p>' : ''}</section><hr class="hr">
- <section class="band" id="home-chars"><div class="sec-h"><h2>角色</h2><div class="row">${layBar('chars')}${E(`<button class="btn pri" data-act="addChar">${ic('plus')}新增角色</button>`)}${CSORT.bar()}</div></div>${S.chars.length ? charList(S.chars) : empty('還沒有角色。')}</section>
- <section class="band" id="home-worlds"><div class="sec-h"><h2>${ed('label:worlds', L('worlds'))}</h2><div class="row">${layBar('worlds')}${E(`<button class="btn pri" data-act="addWorld">${ic('plus')}新增劇本</button>`)}</div></div>
+ <section class="band" id="home-chars"><div class="sec-h"><h2>角色</h2><div class="row">${layBar('chars')}${E(`<button class="btn sm pri" data-act="addChar">${ic('plus')}新增角色</button>`)}${CSORT.bar()}</div></div>${S.chars.length ? charList(S.chars) : empty('還沒有角色。')}</section>
+ <section class="band" id="home-worlds"><div class="sec-h"><h2>${ed('label:worlds', L('worlds'))}</h2><div class="row">${layBar('worlds')}${E(`<button class="btn sm pri" data-act="addWorld">${ic('plus')}新增劇本</button>`)}</div></div>
  ${ws.length ? worldList(ws) : empty('還沒有劇本。', EDIT ? `<button class="btn pri" data-act="addWorld">${ic('plus')}建立第一個劇本</button>` : '')}</section>`
 }
 function vChars() {
     const list = SEARCH.findChars(),
     on = SEARCH.active('characters');
-    return `<section class="band"><div class="sec-h"><h2>角色</h2>${S.chars.length ? SEARCH.box('characters') : ''}<div class="row">${layBar('chars')}${E(`<button class="btn pri" data-act="addChar">${ic('plus')}新增角色</button>`)}${CSORT.bar()}</div></div><div class="sres">${on ? `<p class="sinfo" role="status">找到 ${list.length} 位角色</p>` : ''}${list.length ? charList(list) : on ? empty('沒有符合的角色。') : empty('還沒有角色。', EDIT ? `<button class="btn pri" data-act="addChar">${ic('plus')}新增角色</button>` : '')}</div></section>`
+    return `<section class="band"><div class="sec-h"><h2>角色</h2>${S.chars.length ? SEARCH.box('characters') : ''}<div class="row">${layBar('chars')}${E(`<button class="btn sm pri" data-act="addChar">${ic('plus')}新增角色</button>`)}${CSORT.bar()}</div></div><div class="sres">${on ? `<p class="sinfo" role="status">找到 ${list.length} 位角色</p>` : ''}${list.length ? charList(list) : on ? empty('沒有符合的角色。') : empty('還沒有角色。', EDIT ? `<button class="btn pri" data-act="addChar">${ic('plus')}新增角色</button>` : '')}</div></section>`
 }
 function wcard(w) {
     return CARD.wcard(w)
@@ -4787,7 +4787,7 @@ function libRow(type, o) {
 function vScn() {
     const list = SEARCH.findWorlds(),
     on = SEARCH.active('scenarios');
-    return `<section class="band"><div class="sec-h"><h2>劇本／團</h2>${S.worlds.length ? SEARCH.box('scenarios') : ''}<div class="row">${layBar('worlds')}${E(`<button class="btn pri" data-act="addWorld">${ic('plus')}新增劇本</button>`)}</div></div><div class="sres">${on ? `<p class="sinfo" role="status">找到 ${list.length} 個劇本</p>` : ''}${list.length ? worldList(list) : empty(on ? '沒有符合的劇本。' : '還沒有劇本。')}</div></section>`
+    return `<section class="band"><div class="sec-h"><h2>劇本／團</h2>${S.worlds.length ? SEARCH.box('scenarios') : ''}<div class="row">${layBar('worlds')}${E(`<button class="btn sm pri" data-act="addWorld">${ic('plus')}新增劇本</button>`)}</div></div><div class="sres">${on ? `<p class="sinfo" role="status">找到 ${list.length} 個劇本</p>` : ''}${list.length ? worldList(list) : empty(on ? '沒有符合的劇本。' : '還沒有劇本。')}</div></section>`
 }
 function wMedia(w) {
     const h = Object.keys(KIND).flatMap(k => all(k).filter(o => o.x.scn === w.id).map(o => card(k, o, 1))).join('');
@@ -5657,6 +5657,7 @@ document.addEventListener(
     const low = s => String(s || '').normalize('NFKC').toLowerCase();
     const KEYS = [
         ['custom', '自訂（自己拖曳）'],
+        ['dot', '紅點優先'],
         ['name', '名稱'],
         ['age', '年齡'],
         ['created', '建立日期'],
@@ -5728,6 +5729,12 @@ document.addEventListener(
         const { by, dir } = cur();
         if (by === 'custom')
             return list;
+        if (by === 'dot') /* 有紅點的排前面，其餘維持原本（自訂）順序；紅點只有編輯模式才有 */
+            return list.map((c, i) => ({
+                c,
+                i,
+                d: (window.DOTS && DOTS.has(c.id)) ? 0 : 1
+            })).sort((x, y) => x.d - y.d || x.i - y.i).map(x => x.c);
         const sign = dir === 'desc' ? -1 : 1;
         const key = c => by === 'name' ? String(c.name || '').trim() : by === 'created' ? (+c.created || 0) : by === 'age' ? num(field(c, 'age')) : field(c, by);
         return list.map((c, i) => ({
@@ -5755,11 +5762,11 @@ document.addEventListener(
         const { by, dir } = cur(),
         name = KEYS.find(k => k[0] === by)[1].replace(/（.*）/, '');
         return `<div class="csort"><button type="button" class="btn sm" data-csort="toggle" aria-haspopup="true" aria-expanded="${OPEN}" title="排序"><span>排序</span></button>
- <div class="csm" role="menu"${OPEN ? '' : ' hidden'}><p class="csh">排序依據</p>${KEYS.map(
+ <div class="csm" role="menu"${OPEN ? '' : ' hidden'}><p class="csh">排序依據</p>${KEYS.filter(k => k[0] !== 'dot' || EDIT).map(
             ([k, l]) => `<button type="button" role="menuitemradio" aria-checked="${k === by}" data-csort="by" data-v="${k}">${l}</button>`
         ).join('')}
  <p class="csh">順序</p>${[['asc', '由小到大'], ['desc', '由大到小']].map(
-            ([k, l]) => `<button type="button" role="menuitemradio" aria-checked="${by !== 'custom' && k === dir}" data-csort="dir" data-v="${k}"${by === 'custom' ? ' disabled' : ''}>${l}</button>`
+            ([k, l]) => `<button type="button" role="menuitemradio" aria-checked="${by !== 'custom' && by !== 'dot' && k === dir}" data-csort="dir" data-v="${k}"${by === 'custom' || by === 'dot' ? ' disabled' : ''}>${l}</button>`
         ).join('')}
  ${EDIT ? `<p class="csn">${by === 'custom' ? '卡片上的把手可以拖曳調整位置。' : '選「自訂」就能自己拖曳調整位置。'}</p>` : ''}</div></div>`
     }

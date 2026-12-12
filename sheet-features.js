@@ -234,7 +234,7 @@ async function bulk(){if(BULK.run)return;
  BULK.run=0;save();render();
  toast('已檢查 '+list.length+' 張：新增劇本 '+rc+' 筆、技能有變化 '+sk+' 張'+(fail?'、'+fail+' 張讀取失敗':''))}
 document.addEventListener('click',e=>{if(e.target.closest('[data-bulk]'))bulk()});
-if(window.CSORT){const bar0=CSORT.bar;CSORT.bar=()=>bar0()+('<button type="button" class="btn sm" data-bulk="1"'+(BULK.run?' disabled':'')+' title="一張一張檢查試算表有沒有新劇本、技能變化">'+(BULK.run?'檢查中 '+BULK.done+'/'+BULK.total:'一鍵更新')+'</button>')}
+if(window.CSORT){const bar0=CSORT.bar;CSORT.bar=()=>bar0()+(!EDIT?'':'<button type="button" class="btn sm" data-bulk="1"'+(BULK.run?' disabled':'')+' title="一張一張檢查試算表有沒有新劇本、技能變化">'+(BULK.run?'檢查中 '+BULK.done+'/'+BULK.total:'一鍵更新')+'</button>')}
 
 /* ===== 圖庫：日期選擇器、劇本搜尋、照片拍攝日期 ===== */
 const css2=document.createElement('style');
