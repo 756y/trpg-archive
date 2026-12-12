@@ -3555,6 +3555,41 @@ main {
     text-decoration-thickness: 2px;
     text-underline-offset: 8px;
 }
+/* 手機版「關係圖」頂列：左邊搜尋框（撐滿剩餘空間）、右邊牽線按鈕，同一行；劇本下拉隱藏（電腦版不變），只影響 .gpage 裡的 .gtop */
+@media(max-width:640px) {
+    .gpage>.gtop {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 8px;
+    }
+    .gpage>.gtop>h2,
+    .gpage>.gtop select {
+        display: none;
+    }
+    .gpage>.gtop .row {
+        display: contents;
+    }
+    .gpage>.gtop .row>.btn {
+        flex: none;
+        white-space: nowrap;
+        margin-left: auto;
+        order: 2 !important;
+    }
+    .gpage>.gtop>:not(h2):not(.row) {
+        flex: 1 1 0 !important;
+        order: 1 !important;
+        min-width: 0;
+        max-width: none;
+        width: auto;
+        margin: 0;
+    }
+    .gpage>.gtop>:not(h2):not(.row) input {
+        min-width: 0;
+        width: 100%;
+        box-sizing: border-box;
+    }
+}
 </style>
 </head>
 <body>
