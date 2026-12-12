@@ -5134,29 +5134,72 @@ const isYt = u => {
         return false
     }
 };
-async function ytTitle(url) {
+/* YouTube 影片資訊：優先用 YouTube Data API 取得標題與上傳日期；失敗時退回 oEmbed／noembed（只有標題） */
+const YT_API_KEY = 'AIzaSyDWZvY7rsrdq9ubwYojg8n-5u7Qr72U2N0';
+const ytId = u => {
+    try {
+        const x = new URL(u), h = x.hostname.replace(/^www\.|^m\./, '');
+        if (h === 'youtu.be')
+            return x.pathname.slice(1).split('/')[0] || '';
+        if (/(^|\.)youtube\.com$/i.test(h)) {
+            if (x.searchParams.get('v'))
+                return x.searchParams.get('v');
+            const m = x.pathname.match(/^\/(?:shorts|live|embed|v)\/([\w-]{6,})/);
+            return m ? m[1] : ''
+        }
+    } catch (e) {}
+    return ''
+};
+const ytFetch = async(url, ms) => {
+    const stop = new AbortController(),
+    timer = setTimeout(() => stop.abort(), ms || 6000);
+    try {
+        const r = await fetch(url, {
+            signal: stop.signal
+        });
+        return r.ok ? await r.json() : null
+    } catch (e) {
+        return null
+    } finally {
+        clearTimeout(timer)
+    }
+};
+async function ytInfo(url) {
     if (ytCache.has(url))
         return ytCache.get(url);
-    for (const api of ['https://www.youtube.com/oembed?format=json&url=', 'https://noembed.com/embed?url=']) {
-        const stop = new AbortController(),
-        timer = setTimeout(() => stop.abort(), 6000);
-        try {
-            const r = await fetch(api + encodeURIComponent(url), {
-                signal: stop.signal
-            });
-            const title = r.ok && (await r.json()).title;
-            if (title) {
-                ytCache.set(url, title);
-                return title
-            }
-        } catch (e) {} finally {
-            clearTimeout(timer)
+    let info = {
+        title: '',
+        date: ''
+    };
+    const id = ytId(url);
+    if (id && YT_API_KEY) {
+        const j = await ytFetch('https://www.googleapis.com/youtube/v3/videos?part=snippet&id=' + encodeURIComponent(id) + '&key=' + YT_API_KEY);
+        const sn = j && j.items && j.items[0] && j.items[0].snippet;
+        if (sn) {
+            const d = new Date(sn.publishedAt);
+            if (!isNaN(d))
+                info.date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            info.title = sn.title || ''
         }
     }
-    return ''
+    if (!info.title) {
+        for (const api of ['https://www.youtube.com/oembed?format=json&url=', 'https://noembed.com/embed?url=']) {
+            const j = await ytFetch(api + encodeURIComponent(url));
+            if (j && j.title) {
+                info.title = j.title;
+                break
+            }
+        }
+    }
+    if (info.title)
+        ytCache.set(url, info);
+    return info
 }
+const ytTitle = async url => (await ytInfo(url)).title;
 function addMedia(t, done) {
     const names = new Map(); // 網址 → 標題
+    const dates = new Map(); // 網址 → YouTube 上傳日期
+    let dateTouched = false;
     const el = modal(
         {
             title: '新增' + TYPES[t.type].name,
@@ -5168,7 +5211,7 @@ function addMedia(t, done) {
                 '<textarea name="titles" rows="5" wrap="off"></textarea>',
                 '<span data-st>貼上 YouTube 連結會自動帶入標題，也可以自己改</span>'
             ) + fld('日期',
-            inp('date', '', '例如：2026-05-20（選填，沒填會用劇本的跑團日期）')) + fld('劇本／活動',
+            inp('date', '', '例如：2026-05-20（選填，YouTube 連結會自動帶入上傳日期）')) + fld('劇本／活動',
             scnSel()),
             onOk: f => {
                 const v = vals(f),
@@ -5183,7 +5226,7 @@ function addMedia(t, done) {
                             url,
                             title: (lines[i] || '').trim() || TYPES[t.type].name + (u.length > 1 ? ' ' + (i + 1) : ''),
                             scn: v.scn,
-                            date: (v.date || '').trim()
+                            date: (v.date || '').trim() || dates.get(url) || ''
                         }
                     )
                 );
@@ -5198,6 +5241,9 @@ function addMedia(t, done) {
         out.value = u.map(x => names.get(x) || '').join('\n')
     };
     let seq = 0, timer;
+    form.elements.date.addEventListener('input', () => {
+        dateTouched = true
+    });
     out.addEventListener(
         'input',
         () => {
@@ -5216,18 +5262,27 @@ function addMedia(t, done) {
             out.readOnly = !!todo.length;
             if (!todo.length)
                 return;
-            st.textContent = '讀取標題中…';
+            st.textContent = '讀取標題與日期中…';
             timer = setTimeout(
                 async() => {
-                    const got = await Promise.all(todo.map(ytTitle));
+                    const infos = await Promise.all(todo.map(ytInfo)),
+                    got = infos.map(x => x.title);
                     if (n !== seq)
                         return;
-                    todo.forEach((u, i) => got[i] && names.set(u, got[i]));
+                    todo.forEach((u, i) => {
+                        if (got[i])
+                            names.set(u, got[i]);
+                        if (infos[i].date)
+                            dates.set(u, infos[i].date)
+                    });
+                    const all = urls();
+                    if (all.length === 1 && !dateTouched && dates.get(all[0]))
+                        form.elements.date.value = dates.get(all[0]);
                     fill();
                     ok.disabled = false;
                     out.readOnly = false;
                     const bad = got.filter(x => !x).length;
-                    st.textContent = bad ? `有 ${bad} 個連結抓不到標題，可以自己填` : '標題已帶入，可以自己修改'
+                    st.textContent = bad ? `有 ${bad} 個連結抓不到標題，可以自己填` : (dates.size ? '標題與上傳日期已帶入，可以自己修改' : '標題已帶入，可以自己修改')
                 },
                 300
             )
