@@ -5647,7 +5647,8 @@ document.addEventListener(
         ['created', '建立日期'],
         ['country', '國家'],
         ['residence', '居住地'],
-        ['birth', '出生地']
+        ['birth', '出生地'],
+        ['dot', '有紅點優先']
     ];
     const LAB = {
         age:['年齡', '年龄'],
@@ -5713,6 +5714,10 @@ document.addEventListener(
         const { by, dir } = cur();
         if (by === 'custom')
             return list;
+        if (by === 'dot') {
+            const has = c => !!(window.DOTS && DOTS.has(c.id));
+            return [...list.filter(has), ...list.filter(c => !has(c))]
+        }
         const sign = dir === 'desc' ? -1 : 1;
         const key = c => by === 'name' ? String(c.name || '').trim() : by === 'created' ? (+c.created || 0) : by === 'age' ? num(field(c, 'age')) : field(c, by);
         return list.map((c, i) => ({
@@ -5744,7 +5749,7 @@ document.addEventListener(
             ([k, l]) => `<button type="button" role="menuitemradio" aria-checked="${k === by}" data-csort="by" data-v="${k}">${l}</button>`
         ).join('')}
  <p class="csh">順序</p>${[['asc', '由小到大'], ['desc', '由大到小']].map(
-            ([k, l]) => `<button type="button" role="menuitemradio" aria-checked="${by !== 'custom' && k === dir}" data-csort="dir" data-v="${k}"${by === 'custom' ? ' disabled' : ''}>${l}</button>`
+            ([k, l]) => `<button type="button" role="menuitemradio" aria-checked="${by !== 'custom' && by !== 'dot' && k === dir}" data-csort="dir" data-v="${k}"${by === 'custom' || by === 'dot' ? ' disabled' : ''}>${l}</button>`
         ).join('')}
  ${EDIT ? `<p class="csn">${by === 'custom' ? '卡片上的把手可以拖曳調整位置。' : '選「自訂」就能自己拖曳調整位置。'}</p>` : ''}</div></div>`
     }
