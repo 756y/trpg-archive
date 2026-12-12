@@ -192,7 +192,7 @@ const DOT={c:null,get(){if(!DOT.c){try{DOT.c=JSON.parse(localStorage.getItem('oc
  any(cid){const d=DOT.get()[cid];return !!d&&Object.keys(d).length>0}};
 window.DOTS={has:id=>!!EDIT&&DOT.any(id)};
 const st=document.createElement('style');
-st.textContent='[data-dot="1"]{position:relative}.rdot{position:absolute;top:6px;right:6px;width:12px;height:12px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 2px var(--bg,#fff);pointer-events:none;z-index:5}.tabs a[data-dot] .rdot{top:2px;right:0}h3[data-dot]{display:inline-block}h3[data-dot] .rdot{top:-2px;right:-16px}';
+st.textContent='[data-dot="1"]{position:relative}.rdot{position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 1px var(--bg,#fff);pointer-events:none;z-index:5}.tabs a[data-dot] .rdot{top:4px;right:2px}h3[data-dot]{display:inline-block}h3[data-dot] .rdot{top:1px;right:-10px}';
 document.head.appendChild(st);
 const escRe=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function recDot(c,h){return EDIT&&DOT.get()[c.id]?.rec?h.replace('<h3>經歷過的劇本</h3>','<h3 data-dot="1">經歷過的劇本<i class="rdot"></i></h3>'):h}
@@ -234,5 +234,5 @@ async function bulk(){if(BULK.run)return;
  BULK.run=0;save();render();
  toast('已檢查 '+list.length+' 張：新增劇本 '+rc+' 筆、技能有變化 '+sk+' 張'+(fail?'、'+fail+' 張讀取失敗':''))}
 document.addEventListener('click',e=>{if(e.target.closest('[data-bulk]'))bulk()});
-if(window.CSORT){const bar0=CSORT.bar;CSORT.bar=()=>bar0()+(EDIT?'<button type="button" class="btn sm" data-bulk="1"'+(BULK.run?' disabled':'')+' title="一張一張檢查試算表有沒有新劇本、技能變化">'+(BULK.run?'檢查中 '+BULK.done+'/'+BULK.total:'一鍵更新')+'</button>':'')}
+if(window.CSORT){const bar0=CSORT.bar;CSORT.bar=()=>bar0()+('<button type="button" class="btn sm" data-bulk="1"'+(BULK.run?' disabled':'')+' title="一張一張檢查試算表有沒有新劇本、技能變化">'+(BULK.run?'檢查中 '+BULK.done+'/'+BULK.total:'一鍵更新')+'</button>')}
 })();
