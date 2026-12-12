@@ -4729,9 +4729,14 @@ const scnSel = v => `<select name="scn"><option value="">未指定</option>${S.w
 const acts = (o, more = '') => E(
     `<span><button class="ib sm" data-t="edit" data-k="${o.c.id}/${o.t.id}/${o.x.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-t="del" data-k="${o.c.id}/${o.t.id}/${o.x.id}" aria-label="刪除">${ic('trash')}</button></span>`
 );
+/* 角色／劇本名稱：卡片與清單都用同一種純文字連結，角色連到該角色的同一個分頁（圖庫、影片、BGM、文字） */
+const metaLinks = (type, o, who) => [
+    who ? `<a class="mt" href="#c-${o.c.id}-${o.t.id}">${esc(o.c.name)}</a>` : '',
+    o.x.scn && scnName(o.x.scn) ? `<a class="mt" href="#w-${o.x.scn}">${esc(scnName(o.x.scn))}</a>` : ''
+].filter(Boolean).join('・');
 function card(type, o, who) {
     const x = o.x,
-    sub = type === 'gallery' ? [who ? `<a class="tag" href="#c-${o.c.id}">${esc(o.c.name)}</a>` : '', x.scn && scnName(x.scn) ? `<a class="tag" href="#w-${x.scn}">${esc(scnName(x.scn))}</a>` : ''].filter(Boolean).join('') : [who ? o.c.name : '', scnName(x.scn)].filter(Boolean).map(s => `<span class="tag">${esc(s)}</span>`).join('');
+    sub = metaLinks(type, o, who);
     let media = '', title = x.title || x.note || '';
     if (type === 'video')
         media = yt(x.url) ? frame(yt(x.url),
@@ -4740,12 +4745,11 @@ function card(type, o, who) {
         media = nwImg(x, `<img ${IM(x.img)} alt="${esc(title)}" data-zoom data-group="lib" data-href="#c-${o.c.id}-${o.t.id}" data-cap="${esc(title || o.c.name)}" loading="lazy" decoding="async" style="width:100%;height:auto;display:block">`);
     if (type === 'bgm' && !title)
         title = 'BGM';
-    const tl = type === 'articles' ? `<a href="#c-${o.c.id}-${o.t.id}-${x.id}">${esc(title)}</a>`
-        : type === 'video' && x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(title)}</a>`
-        : type === 'bgm' ? `<a href="#" data-t="play" data-k="${o.c.id}/${o.t.id}/${x.id}">${esc(title)}</a>`
-        : esc(title);
+    const tl = type === 'video' && x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(title)}</a>` : esc(title);
+    const ca = type === 'articles' ? ` data-t="go" data-card tabindex="0" data-href="#c-${o.c.id}-${o.t.id}-${x.id}"`
+        : type === 'bgm' ? ` data-t="play" data-card tabindex="0" data-k="${o.c.id}/${o.t.id}/${x.id}"` : '';
     const link = '';
-    return `<div class="pv${type === 'gallery' ? ' gl' : ''}">${media}<div class="b">${title ? `<h3>${tl}</h3>` : ''}<div class="row">${sub}</div>${x.lyrics ? `<details><summary>歌詞</summary><div class="prose">${md(x.lyrics)}</div></details>` : ''}<div class="row pact">${link}${type === 'video' || type === 'bgm' ? acts(o) : ''}</div></div></div>`
+    return `<div class="pv${type === 'gallery' ? ' gl' : ''}${ca ? ' clk' : ''}"${ca}>${media}<div class="b">${title ? `<h3>${tl}</h3>` : ''}${sub ? `<div class="mtl">${sub}</div>` : ''}${x.lyrics ? `<details><summary>歌詞</summary><div class="prose">${md(x.lyrics)}</div></details>` : ''}<div class="row pact">${link}${type === 'video' || type === 'bgm' ? acts(o) : ''}</div></div></div>`
 }
 const grid = (h, msg) => h ? `<div class="pvs">${h}</div>` : empty(msg);
 function cMedia(c, t) {
@@ -4775,7 +4779,7 @@ function vLib() {
 function libRow(type, o) {
     const x = o.x,
     title = x.title || x.note || '（無標題）',
-    sub = [o.c.name, scnName(x.scn)].filter(Boolean).join('・');
+    sub = metaLinks(type, o, 1);
     let th = '',
     link = '';
     const id = type === 'video' && yt(x.url);
@@ -4794,7 +4798,9 @@ function libRow(type, o) {
         else
             if (type === 'bgm')
                 link = '';
-    return `<div class="lrow li"><span class="th w sq">${th}</span><span class="t"><b>${type === 'articles' ? `<a href="#c-${o.c.id}-${o.t.id}-${x.id}">${esc(title)}</a>` : type === 'video' && x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(title)}</a>` : type === 'bgm' ? `<a href="#" data-t="play" data-k="${o.c.id}/${o.t.id}/${x.id}">${esc(title || 'BGM')}</a>` : esc(title)}</b><small>${esc(sub)}</small></span><span class="la">${link}${type === 'video' || type === 'bgm' ? acts(o) : ''}</span></div>`
+    const ca = type === 'articles' ? ` data-t="go" data-card tabindex="0" data-href="#c-${o.c.id}-${o.t.id}-${x.id}"`
+        : type === 'bgm' ? ` data-t="play" data-card tabindex="0" data-k="${o.c.id}/${o.t.id}/${x.id}"` : '';
+    return `<div class="lrow li${ca ? ' clk' : ''}"${ca}><span class="th w sq">${th}</span><span class="t"><b>${type === 'video' && x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(title)}</a>` : esc(type === 'bgm' ? title || 'BGM' : title)}</b><small>${sub}</small></span><span class="la">${link}${type === 'video' || type === 'bgm' ? acts(o) : ''}</span></div>`
 }
 
 function vScn() {
@@ -5069,9 +5075,9 @@ function play(o) {
     }
     const x = o.x,
     id = yt(x.url);
-    player.className = 'mp';
+    player.className = 'mp' + (o.mini ? ' mini' : '');
     player.style.setProperty('--w', pw + 'px');
-    player.innerHTML = `<button type="button" class="mp-grip" aria-label="拖曳調整播放器大小（也可用方向鍵）" title="拖曳調整大小"></button><div class="mp-h"><span class="mp-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>${esc(x.title)}</b><button class="btn sm" data-t="mini">收合</button><button class="ib sm" data-t="stop" aria-label="關閉">${ic('x')}</button></div><div data-body>${id ? frame(id, 'auto;aspect-ratio:16/9', 1).replace('?autoplay=1', '?autoplay=1&enablejsapi=1') : `<audio src="${esc(x.url)}" controls autoplay loop></audio>`}</div>`;
+    player.innerHTML = `<button type="button" class="mp-grip" aria-label="拖曳調整播放器大小（也可用方向鍵）" title="拖曳調整大小"></button><div class="mp-h"><span class="mp-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>${esc(x.title)}</b><button class="btn sm" data-t="mini">${o.mini ? '展開' : '收合'}</button><button class="ib sm" data-t="stop" aria-label="關閉">${ic('x')}</button></div><div data-body>${id ? frame(id, 'auto;aspect-ratio:16/9', 1).replace('?autoplay=1', '?autoplay=1&enablejsapi=1') : `<audio src="${esc(x.url)}" controls autoplay loop></audio>`}</div>`;
     const au = player.querySelector('audio'), fr = player.querySelector('iframe'), box = player, grip = player.querySelector('.mp-grip');
     if (au) {
         box.classList.add('paused');
@@ -5318,6 +5324,12 @@ function addMedia(t, done) {
         }
     )
 }
+document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-card]')) {
+        e.preventDefault();
+        e.target.click()
+    }
+});
 document.addEventListener(
     'click',
     e => {
@@ -5326,8 +5338,12 @@ document.addEventListener(
             return;
         const a = b.dataset.t,
         k = b.dataset.k || '';
-        if (a === 'play' && b.tagName === 'A')
-            e.preventDefault();
+        if (b.hasAttribute('data-card') && e.target !== b && e.target.closest('a,button,summary,details,input,textarea,select'))
+            return;
+        if (a === 'go') {
+            location.hash = b.dataset.href;
+            return
+        }
         const[cid, tid, id] = k.split('/');
         const c = cid && C(cid),
         t = c && tid && tabOf(cid, tid),
@@ -5394,7 +5410,8 @@ document.addEventListener(
                         else
                             if (a === 'play')
                                 play({
-                                    x
+                                    x,
+                                    mini: !!t && t.type === 'bgm'
                                 });
                             else
                                 if (a === 'stop') {
