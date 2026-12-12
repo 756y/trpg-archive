@@ -235,4 +235,59 @@ async function bulk(){if(BULK.run)return;
  toast('已檢查 '+list.length+' 張：新增劇本 '+rc+' 筆、技能有變化 '+sk+' 張'+(fail?'、'+fail+' 張讀取失敗':''))}
 document.addEventListener('click',e=>{if(e.target.closest('[data-bulk]'))bulk()});
 if(window.CSORT){const bar0=CSORT.bar;CSORT.bar=()=>bar0()+('<button type="button" class="btn sm" data-bulk="1"'+(BULK.run?' disabled':'')+' title="一張一張檢查試算表有沒有新劇本、技能變化">'+(BULK.run?'檢查中 '+BULK.done+'/'+BULK.total:'一鍵更新')+'</button>')}
+
+/* ===== 圖庫：日期選擇器、劇本搜尋、照片拍攝日期 ===== */
+const css2=document.createElement('style');
+css2.textContent='.dtw{position:relative;display:block}.dtw>input:not([data-dtp]){width:100%;padding-right:44px;box-sizing:border-box}.dtb{position:absolute;right:2px;top:2px;bottom:2px;width:40px;display:grid;place-items:center;cursor:pointer;color:var(--mut,#777);border-radius:8px}.dtb input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;border:0;padding:0}.scnq{position:relative}.scnq .sl{position:absolute;z-index:40;left:0;right:0;top:calc(100% + 4px);max-height:240px;overflow:auto;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px}.ball.b6{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto minmax(0,1.3fr) auto}@media(max-width:600px){.ball.b6{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}.scnq .sl button em{font-style:normal;font-size:13px;color:var(--mut,#777);white-space:nowrap}.scnq .sl button span{min-width:0;overflow:hidden;text-overflow:ellipsis}.scnq .sl button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;min-height:44px;padding:8px 12px;border:0;background:none;border-radius:8px;font:inherit;color:inherit;cursor:pointer}.scnq .sl button:hover,.scnq .sl button:focus-visible{background:var(--soft,#f3f3f3)}';
+document.head.appendChild(css2);
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+/* 日期欄：可以直接打字（例如 2026-05），右邊的月曆按鈕會跳出日期選擇器 */
+window.dtField=(name,val,ph,attrs='')=>`<div class="dtw"><input ${name?`name="${name}" `:''}value="${esc(val||'')}" placeholder="${esc(ph||'')}" autocomplete="off" ${attrs}><label class="dtb" title="選日期"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><input type="date" tabindex="-1" data-dtp aria-label="選擇日期"></label></div>`;
+document.addEventListener('click',e=>{const p=e.target.closest?.('[data-dtp]');if(!p)return;
+ const t=p.closest('.dtw').querySelector('input:not([data-dtp])').value.trim(),pad=a=>a.split('-').map((x,i)=>i?x.padStart(2,'0'):x);
+ if(/^\d{4}-\d{1,2}-\d{1,2}$/.test(t))p.value=pad(t).join('-');else if(/^\d{4}-\d{1,2}$/.test(t))p.value=pad(t).join('-')+'-01';
+ try{p.showPicker()}catch(_){}});
+document.addEventListener('change',e=>{const p=e.target;if(!p.matches?.('[data-dtp]')||!p.value)return;
+ const i=p.closest('.dtw').querySelector('input:not([data-dtp])');i.value=p.value;i.dispatchEvent(new Event('input',{bubbles:true}))});
+/* 劇本欄：打字搜尋現有劇本，沒有的可以直接新增。欄位的值是劇本 id，或「new:名稱」（送出後才真的建立） */
+const scnName=id=>S.worlds.find(w=>w.id===id)?.name||'';
+window.scnBox=(name,id)=>`<div class="scnq" data-scnq><input type="hidden" name="${name}" value="${esc(id||'')}"><input type="text" class="sq" value="${esc(scnName(id))}" placeholder="打字搜尋劇本，沒有的可以直接新增" aria-label="劇本／活動" autocomplete="off" spellcheck="false"><div class="sl" hidden></div></div>`;
+window.scnSet=(box,id,label)=>{box.querySelector('input[type=hidden]').value=id;box.querySelector('.sq').value=label;box.querySelector('.sl').hidden=true};
+window.scnResolve=v=>{v=String(v||'');if(!v.startsWith('new:'))return v;const n=v.slice(4).trim();if(!n)return '';
+ let w=S.worlds.find(w=>w.name.trim()===n);if(!w)S.worlds.push(w={id:uid(),name:n,tagline:'',cover:'',desc:'',sections:[],paros:[],events:[],cast:[]});return w.id};
+function scnList(b){const q=b.querySelector('.sq'),l=b.querySelector('.sl'),raw=q.value.trim(),t=raw.toLowerCase();
+ const hit=S.worlds.filter(w=>!t||w.name.toLowerCase().includes(t)).slice(0,30),exact=S.worlds.some(w=>w.name.trim().toLowerCase()===t);
+ let h=hit.map(w=>`<button type="button" data-sid="${esc(w.id)}"><span>${esc(w.name)}</span><em>＋ 新增</em></button>`).join('');
+ if(t&&!exact)h+=`<button type="button" data-snew="${esc(raw)}"><span>新劇本「${esc(raw)}」</span><em>＋ 新增</em></button>`;
+ l.innerHTML=h;l.hidden=!h}
+document.addEventListener('input',e=>{const q=e.target.closest?.('.scnq .sq');if(!q)return;const b=q.closest('.scnq');b.querySelector('input[type=hidden]').value='';scnList(b)});
+document.addEventListener('focusin',e=>{const q=e.target.closest?.('.scnq .sq');if(q)scnList(q.closest('.scnq'))});
+document.addEventListener('mousedown',e=>{if(e.target.closest?.('.scnq .sl button'))e.preventDefault()});
+document.addEventListener('click',e=>{const o=e.target.closest?.('.scnq .sl button');if(!o)return;e.preventDefault();const b=o.closest('.scnq');
+ if(o.dataset.snew!==undefined)scnSet(b,'new:'+o.dataset.snew,o.dataset.snew);else{const w=S.worlds.find(w=>w.id===o.dataset.sid);if(w)scnSet(b,w.id,w.name)}});
+document.addEventListener('focusout',e=>{const q=e.target.closest?.('.scnq .sq');if(!q)return;const b=q.closest('.scnq');
+ setTimeout(()=>{if(!b.isConnected)return;const h=b.querySelector('input[type=hidden]');
+  if(!h.value){const w=S.worlds.find(w=>w.name.trim()===q.value.trim());if(w&&q.value.trim())scnSet(b,w.id,w.name);else q.value=''}
+  b.querySelector('.sl').hidden=true},150)});
+/* 照片的拍攝日期：優先讀圖片裡的 EXIF（JPEG、PNG、WebP）；沒有就用檔案的修改日期。修改日期是今天的話視為不可靠，留空 */
+function exifDate(buf){const dv=new DataView(buf),len=buf.byteLength;let tiff=-1;
+ const asc=(o,n)=>{let s='';for(let i=0;i<n&&o+i<len;i++)s+=String.fromCharCode(dv.getUint8(o+i));return s};
+ if(len>4&&dv.getUint16(0)===0xFFD8){let p=2;while(p+4<len){if(dv.getUint8(p)!==0xFF)break;const mk=dv.getUint8(p+1),sz=dv.getUint16(p+2);
+   if(mk===0xE1&&asc(p+4,6)==='Exif\0\0'){tiff=p+10;break}if(mk===0xDA)break;p+=2+sz}}
+ else if(asc(1,3)==='PNG'){let p=8;while(p+8<len){const sz=dv.getUint32(p),ty=asc(p+4,4);if(ty==='eXIf'){tiff=p+8;break}if(ty==='IDAT')break;p+=12+sz}}
+ else if(asc(0,4)==='RIFF'&&asc(8,4)==='WEBP'){let p=12;while(p+8<len){const ty=asc(p,4),sz=dv.getUint32(p+4,true);if(ty==='EXIF'){tiff=p+8+(asc(p+8,6)==='Exif\0\0'?6:0);break}p+=8+sz+(sz&1)}}
+ if(tiff<0||tiff+8>len)return '';
+ const le=asc(tiff,2)==='II',u16=o=>dv.getUint16(o,le),u32=o=>dv.getUint32(o,le);
+ const ifd=(off,tags)=>{const o=tiff+off,out={};if(o+2>len)return out;const n=u16(o);
+  for(let i=0;i<n;i++){const e=o+2+i*12;if(e+12>len)break;const tag=u16(e),type=u16(e+2),cnt=u32(e+4);if(!tags.includes(tag))continue;
+   if(type===2&&cnt>=10)out[tag]=asc(cnt>4?tiff+u32(e+8):e+8,cnt);else if(tag===0x8769)out[tag]=u32(e+8)}return out};
+ const a=ifd(u32(tiff+4),[0x0132,0x8769]),b=a[0x8769]?ifd(a[0x8769],[0x9003,0x9004]):{},s=b[0x9003]||b[0x9004]||a[0x0132]||'';
+ const m=/^(\d{4}):(\d\d):(\d\d)/.exec(s);return m&&m[1]!=='0000'&&m[2]!=='00'&&m[3]!=='00'?m[1]+'-'+m[2]+'-'+m[3]:''}
+window.exifDate=exifDate;
+window.photoDate=async f=>{try{const d=exifDate(await f.slice(0,262144).arrayBuffer());if(d)return d}catch(e){}
+ if(f.lastModified){const t=new Date(f.lastModified);if(ymd(t)!==ymd(new Date()))return ymd(t)}return ''};
+/* 單張新增：選好圖片後，日期還空著就帶入照片的拍攝日期 */
+document.addEventListener('change',e=>{const t=e.target;if(t.type!=='file'||t.dataset.img!=='img'||!t.files?.[0])return;
+ const f=t.form;if(!f||!f.elements.artist||!f.elements.date||!f.elements.link)return;
+ photoDate(t.files[0]).then(d=>{if(d&&!f.elements.date.value.trim())f.elements.date.value=d})},true);
 })();

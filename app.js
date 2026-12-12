@@ -2710,7 +2710,7 @@ function galForm(cid, tid, gid) {
     modal(
         {
             title: g ? '編輯圖片' : '新增圖片',
-            body: fldD('圖片', imgF('img', g?.img, 2400)) + '<div class="g2">' + fld('繪師', inp('artist', g?.artist || '')) + fld('日期', inp('date', g?.date || '', '例如：2026-05')) + '</div>' + fld('繪師連結', inp('link', g?.link || '', 'https://…'), '會顯示在圖片右下角') + fld('備註', inp('note', g?.note || '', '例如：生日賀圖、私人委託')) + fldD('同框的角色', charPick(g?.with, cid), '勾選後，這張圖也會出現在他們的圖庫裡') + rField(g?.rate),
+            body: fldD('圖片', imgF('img', g?.img, 2400)) + '<div class="g2">' + fld('繪師', inp('artist', g?.artist || '')) + fldD('日期', typeof dtField === 'function' ? dtField('date', g?.date || '', '例如：2026-05') : inp('date', g?.date || '', '例如：2026-05')) + '</div>' + fld('繪師連結', inp('link', g?.link || '', 'https://…'), '會顯示在圖片右下角') + fld('備註', inp('note', g?.note || '', '例如：生日賀圖、私人委託')) + fldD('同框的角色', charPick(g?.with, cid), '勾選後，這張圖也會出現在他們的圖庫裡') + rField(g?.rate),
             onOk: f => {
                 const v = vals(f);
                 if (!need(v.img, '請選擇圖片'))
@@ -3520,14 +3520,19 @@ async function galBatch(cid, tid, fs) {
     const t = tabOf(cid, tid);
     if (!t)
         return;
-    const imgs = [];
-    const r = await readMany(fs, 2400, u => imgs.push(u));
+    const imgs = [],
+    srcs = [];
+    const r = await readMany(fs, 2400, (u, f) => {
+        imgs.push(u);
+        srcs.push(f)
+    });
     if (!imgs.length) {
         toast('沒有可以讀取的圖片');
         return
     }
     if (r.bad)
         toast(`${r.bad} 個檔案無法讀取，已略過`);
+    const dates = await Promise.all(srcs.map(f => window.photoDate ? photoDate(f).catch(() => '') : ''));
     const known = [
         ...new Set(
             S.chars.flatMap(c => c.tabs.flatMap(x => x.type === 'gallery' ? x.items.map(g => g.artist) : [])).concat(S.chars.flatMap(c => c.refs.map(x => x.artist))).filter(Boolean)
@@ -3537,11 +3542,11 @@ async function galBatch(cid, tid, fs) {
         {
             title: `新增 ${imgs.length} 張圖片`,
             ok: `加入 ${imgs.length} 張`, wide: true, body: `<datalist id="oc-artists">${known.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
- <div class="ball"><span class="note" style="margin:0">一次填給全部</span><input data-all="artist" list="oc-artists" placeholder="繪師" aria-label="全部的繪師"><input data-all="date" placeholder="日期" aria-label="全部的日期"><select class="rsel" data-all-rate aria-label="全部的內容分級">${rOpts('')}</select><button type="button" class="btn sm" data-apply>套用到全部</button></div>
+ <div class="ball b6"><span class="note" style="margin:0">一次填給全部</span><input data-all="artist" list="oc-artists" placeholder="繪師" aria-label="全部的繪師">${typeof dtField === 'function' ? dtField('', '', '日期', 'data-all="date" aria-label="全部的日期"') : '<input data-all="date" placeholder="日期" aria-label="全部的日期">'}<select class="rsel" data-all-rate aria-label="全部的內容分級">${rOpts('')}</select>${window.scnBox ? scnBox('allscn', '') : ''}<button type="button" class="btn sm" data-apply>套用到全部</button></div>
  <details class="wsel" data-all-with><summary>這批圖全部都有的角色<span></span></summary>${charPick([], cid)}</details>
- <p class="note" style="margin:0">每張都可以分開填繪師和同框角色；不要的圖按右邊的 ✕ 移除。</p>
+ <p class="note" style="margin:0">每張都可以分開填繪師、劇本和同框角色；不要的圖按右邊的 ✕ 移除。</p>${dates.some(Boolean) ? '<p class="note" style="margin:0">已帶入照片的拍攝日期（讀不到的留空），可以直接改。</p>' : ''}
  <div class="blist">${imgs.map(
-                (u, i) => `<div class="bitem" data-i="${i}"><img src="${u}" alt="第 ${i + 1} 張"><div class="bf"><div class="g2"><input name="artist_${i}" list="oc-artists" placeholder="繪師" aria-label="第 ${i + 1} 張的繪師"><input name="date_${i}" placeholder="日期，例如 2026-05" aria-label="第 ${i + 1} 張的日期"></div><input name="link_${i}" placeholder="繪師連結 https://（選填）" aria-label="第 ${i + 1} 張的繪師連結"><input name="note_${i}" placeholder="備註（選填）" aria-label="第 ${i + 1} 張的備註"><select class="rsel" name="rate_${i}" aria-label="第 ${i + 1} 張的內容分級">${rOpts('')}</select><details class="wsel"><summary>同框角色<span></span></summary>${charPick([], cid)}</details></div><button type="button" class="ib sm" data-brm aria-label="移除第 ${i + 1} 張" title="不要這張">${ic('x')}</button></div>`
+                (u, i) => `<div class="bitem" data-i="${i}"><img src="${u}" alt="第 ${i + 1} 張"><div class="bf"><div class="g2"><input name="artist_${i}" list="oc-artists" placeholder="繪師" aria-label="第 ${i + 1} 張的繪師">${typeof dtField === 'function' ? dtField('date_' + i, dates[i] || '', '日期，例如 2026-05', `aria-label="第 ${i + 1} 張的日期"`) : `<input name="date_${i}" value="${esc(dates[i] || '')}" placeholder="日期，例如 2026-05" aria-label="第 ${i + 1} 張的日期">`}</div><input name="link_${i}" placeholder="繪師連結 https://（選填）" aria-label="第 ${i + 1} 張的繪師連結"><input name="note_${i}" placeholder="備註（選填）" aria-label="第 ${i + 1} 張的備註">${window.scnBox ? scnBox('scn_' + i, '') : ''}<select class="rsel" name="rate_${i}" aria-label="第 ${i + 1} 張的內容分級">${rOpts('')}</select><details class="wsel"><summary>同框角色<span></span></summary>${charPick([], cid)}</details></div><button type="button" class="ib sm" data-brm aria-label="移除第 ${i + 1} 張" title="不要這張">${ic('x')}</button></div>`
             ).join('')}</div>`, onOk: f => {
                 const v = vals(f),
                 items = [];
@@ -3561,6 +3566,7 @@ async function galBatch(cid, tid, fs) {
                                 date: (v['date_' + i] || '').trim(),
                                 link,
                                 note: (v['note_' + i] || '').trim(),
+                                scn: v['scn_' + i] || '',
                                 with: pickedIds(b),
                                 rate: RATES[v['rate_' + i]] ? v['rate_' + i] : ''
                             }
@@ -3573,6 +3579,9 @@ async function galBatch(cid, tid, fs) {
                 }
                 if (!items.length)
                     return;
+                items.forEach(x => {
+                    x.scn = window.scnResolve ? scnResolve(x.scn) : ''
+                });
                 t.items.unshift(...items);
                 save();
                 render();
@@ -3611,6 +3620,12 @@ async function galBatch(cid, tid, fs) {
                         }
                     }
                 );
+                const as = el.querySelector('[name="allscn"]');
+                if (as && as.value) {
+                    any = true;
+                    const lab = as.closest('[data-scnq]').querySelector('.sq').value;
+                    $$('.bitem [data-scnq]', el).forEach(b => scnSet(b, as.value, lab))
+                }
                 const aw = el.querySelector('[data-all-with]'),
                 ids = aw ? pickedIds(aw) : [];
                 if (ids.length) {
@@ -3627,7 +3642,7 @@ async function galBatch(cid, tid, fs) {
                         }
                     )
                 }
-                toast(any ? '已套用，還是可以每張再改' : '先在上面填繪師、日期或勾角色')
+                toast(any ? '已套用，還是可以每張再改' : '先在上面填繪師、日期、劇本或勾角色')
             }
         }
     )
@@ -4948,7 +4963,7 @@ for (const[name, type]of [['gal', 1], ['art', 0]]) {
         t = tabOf(cid, tid),
         old = t.items.find(x => x.id === id),
         n = t.items.length;
-        el.querySelector('.mb').insertAdjacentHTML('afterbegin', fld('劇本／活動', scnSel(old?.scn)));
+        el.querySelector('.mb').insertAdjacentHTML('afterbegin', type && window.scnBox ? fldD('劇本／活動', scnBox('scn', old?.scn)) : fld('劇本／活動', scnSel(old?.scn)));
         const form = el.querySelector('form');
         let v;
         form.addEventListener(
@@ -4959,7 +4974,7 @@ for (const[name, type]of [['gal', 1], ['art', 0]]) {
                     () => {
                         const x = old || (t.items.length > n && t.items[0]);
                         if (!el.isConnected && x) {
-                            x.scn = v;
+                            x.scn = type && window.scnResolve ? scnResolve(v) : v;
                             save();
                             render()
                         }
@@ -5647,8 +5662,7 @@ document.addEventListener(
         ['created', '建立日期'],
         ['country', '國家'],
         ['residence', '居住地'],
-        ['birth', '出生地'],
-        ['dot', '有紅點優先']
+        ['birth', '出生地']
     ];
     const LAB = {
         age:['年齡', '年龄'],
@@ -5714,10 +5728,6 @@ document.addEventListener(
         const { by, dir } = cur();
         if (by === 'custom')
             return list;
-        if (by === 'dot') {
-            const has = c => !!(window.DOTS && DOTS.has(c.id));
-            return [...list.filter(has), ...list.filter(c => !has(c))]
-        }
         const sign = dir === 'desc' ? -1 : 1;
         const key = c => by === 'name' ? String(c.name || '').trim() : by === 'created' ? (+c.created || 0) : by === 'age' ? num(field(c, 'age')) : field(c, by);
         return list.map((c, i) => ({
@@ -5749,7 +5759,7 @@ document.addEventListener(
             ([k, l]) => `<button type="button" role="menuitemradio" aria-checked="${k === by}" data-csort="by" data-v="${k}">${l}</button>`
         ).join('')}
  <p class="csh">順序</p>${[['asc', '由小到大'], ['desc', '由大到小']].map(
-            ([k, l]) => `<button type="button" role="menuitemradio" aria-checked="${by !== 'custom' && by !== 'dot' && k === dir}" data-csort="dir" data-v="${k}"${by === 'custom' || by === 'dot' ? ' disabled' : ''}>${l}</button>`
+            ([k, l]) => `<button type="button" role="menuitemradio" aria-checked="${by !== 'custom' && k === dir}" data-csort="dir" data-v="${k}"${by === 'custom' ? ' disabled' : ''}>${l}</button>`
         ).join('')}
  ${EDIT ? `<p class="csn">${by === 'custom' ? '卡片上的把手可以拖曳調整位置。' : '選「自訂」就能自己拖曳調整位置。'}</p>` : ''}</div></div>`
     }
