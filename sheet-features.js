@@ -50,8 +50,15 @@ function moveDocs(c){const i=(c.fields||[]).findIndex(f=>norml(f.label)==='相�
  if(rows.length){if(!t){t=newTab('sheet',TYPES.sheet.name);c.tabs.push(t)}t.items=t.items||[];
   for(const r of rows)if(!t.items.some(x=>docId(x.url)===docId(r.url)))t.items.push({id:uid(),title:r.name||'Word 文件',url:r.url})}
  c.fields.splice(i,1);return true}
+/* 舊資料：背景故事文字裡的文件連結也搬進角色卡連結，並從文字中拿掉 */
+const DOCRE=/https?:\/\/(?:docs\.google\.com\/document\/(?:u\/\d+\/)?d\/|drive\.google\.com\/file\/(?:u\/\d+\/)?d\/)([\w-]+)[^\s"'<>\\｜]*/g;
+function pullDocs(c){const f=(c.fields||[]).find(f=>norml(f.label)==='背景故事');if(!f||!f.value)return false;
+ const v=String(f.value),ms=[...v.matchAll(DOCRE)];if(!ms.length)return false;
+ let t=c.tabs.find(t=>t.type==='sheet');if(!t){t=newTab('sheet',TYPES.sheet.name);c.tabs.push(t)}t.items=t.items||[];
+ for(const m of ms)if(!t.items.some(x=>docId(x.url)===m[1]))t.items.push({id:uid(),title:'背景故事',url:m[0].replace(/[),.;，。、）]+$/,'')});
+ f.value=v.replace(DOCRE,'').replace(/[ \t\u3000]+$/gm,'').replace(/\n{3,}/g,'\n\n').trim();return true}
 let swept=0;
-const tb=tabBody;tabBody=(c,t,i)=>{if(!swept&&S.chars){swept=1;if(S.chars.map(moveDocs).some(Boolean))save()}if(t.type!=='intro')return tb(c,t,i);if(EDIT)migrate(c);const h=tb(c,t,i),k=h.lastIndexOf('<div class="long"><div><h3>經歷過的模組');return (k<0?h:h.slice(0,k))+records(c)};
+const tb=tabBody;tabBody=(c,t,i)=>{if(!swept&&S.chars){swept=1;if(S.chars.map(c=>moveDocs(c)|pullDocs(c)).some(Boolean))save()}if(t.type!=='intro')return tb(c,t,i);if(EDIT)migrate(c);const h=tb(c,t,i),k=h.lastIndexOf('<div class="long"><div><h3>經歷過的模組');return (k<0?h:h.slice(0,k))+recDot(c,records(c))};
 function recForm(c,r){const d=new Date(),today=iso(`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`);
  const box=(k,label,n,v,ph)=>`<div class="fl"><span>${label}</span><div class="pick combo" data-combo="${k}"><input type="text" name="${n}" value="${esc(v)}" placeholder="${ph}" aria-label="${label}" autocomplete="off" spellcheck="false"><div class="plist" hidden></div></div></div>`;
  const el=modal({title:r?'編輯紀錄':'新增紀錄',body:fld('日期',`<input type="date" name="date" value="${esc(r?r.date:today)}">`)+box('s','劇本','name',r?(W(r.w)?.name||r.name):'','打名字找劇本')+box('k','KP','kp',r?.kp||'','點一下選擇，或直接輸入')+fld('獎勵',inp('reward',r?.reward||''))+fld('描述',`<textarea name="desc" rows="3">${esc(r?.desc||'')}</textarea>`),
@@ -174,4 +181,58 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-sup],[data
 document.addEventListener('change',e=>{const d=e.target.dataset;
  if(d.sk){e.target.checked?off.delete(d.sk):off.add(d.sk);render()}
  else if(d.hs){const [c,t,i]=d.hs.split('/');tabOf(c,t).history[i].scn=e.target.value;save();render()}});
+
+/* ===== 紅點提示＋一鍵更新 =====
+   紅點只存在這個瀏覽器（localStorage），只有編輯模式看得到。
+   sheet＝技能或數值和試算表不同（顯示在角色卡分頁）；rec＝新增了劇本（顯示在介紹分頁的「經歷過的劇本」）。
+   看過那一頁、再離開，該紅點就消失；角色卡右上角的紅點在所有細項都看過後才消失。 */
+const DOT={c:null,get(){if(!DOT.c){try{DOT.c=JSON.parse(localStorage.getItem('oc-dots')||'{}')}catch(e){DOT.c={}}}return DOT.c},
+ put(){try{localStorage.setItem('oc-dots',JSON.stringify(DOT.c||{}))}catch(e){}},
+ set(cid,k,on){const o=DOT.get(),d=o[cid]||(o[cid]={});if(on)d[k]=1;else delete d[k];if(!Object.keys(d).length)delete o[cid];DOT.put()},
+ any(cid){const d=DOT.get()[cid];return !!d&&Object.keys(d).length>0}};
+window.DOTS={has:id=>!!EDIT&&DOT.any(id)};
+const st=document.createElement('style');
+st.textContent='[data-dot="1"]{position:relative}.rdot{position:absolute;top:6px;right:6px;width:12px;height:12px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 2px var(--bg,#fff);pointer-events:none;z-index:5}.tabs a[data-dot] .rdot{top:2px;right:0}h3[data-dot]{display:inline-block}h3[data-dot] .rdot{top:-2px;right:-16px}';
+document.head.appendChild(st);
+const escRe=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function recDot(c,h){return EDIT&&DOT.get()[c.id]?.rec?h.replace('<h3>經歷過的劇本</h3>','<h3 data-dot="1">經歷過的劇本<i class="rdot"></i></h3>'):h}
+/* 角色卡（格狀／列表）右上角 */
+try{if(typeof CARD!=='undefined')for(const k of ['ccard','crow']){const f0=CARD[k];if(typeof f0!=='function')continue;
+ CARD[k]=function(c){const h=f0.apply(this,arguments);return EDIT&&c&&DOT.any(c.id)?String(h).replace(/^(\s*<[a-zA-Z][^>]*)>/,'$1 data-dot="1"><i class="rdot"></i>'):h}}}catch(e){}
+/* 分頁列：角色卡分頁／介紹分頁 */
+const tabsBar0=tabsBar;tabsBar=function(base){let h=tabsBar0.apply(this,arguments);
+ if(!EDIT||!/^c-/.test(base))return h;const c=S.chars.find(x=>'c-'+x.id===base),d=c&&DOT.get()[c.id];if(!d)return h;
+ for(const t of c.tabs){if(!((t.type==='sheet'&&d.sheet)||(t.type==='intro'&&d.rec)))continue;
+  h=h.replace(new RegExp('(<a href="#'+escRe(base+'-'+t.id)+'"[^>]*)>'),'$1 data-dot="1"><i class="rdot"></i>')}
+ return h};
+/* 離開某一頁時，那一頁的紅點才消失 */
+let lastV=null;
+const view=()=>{if(!EDIT||typeof R==='undefined'||!R||R.v!=='char')return null;const c=S.chars.find(x=>x.id===R.id);if(!c)return null;const t=c.tabs.find(x=>x.id===R.tab)||c.tabs[0];return t?{cid:c.id,tid:t.id,type:t.type}:null};
+const render3=render;render=function(){const v=view();
+ if(lastV&&(!v||v.cid!==lastV.cid||v.tid!==lastV.tid)){if(lastV.type==='sheet')DOT.set(lastV.cid,'sheet',0);if(lastV.type==='intro')DOT.set(lastV.cid,'rec',0)}
+ lastV=v;return render3.apply(this,arguments)};
+/* 一鍵更新：一張一張讀試算表。新劇本直接加入（日期＋劇本名稱相同就不重複）；技能／數值有差異只標紅點，進角色卡再確認 */
+const BULK={run:0,done:0,total:0};
+const paint=()=>document.querySelectorAll('[data-bulk]').forEach(b=>{b.disabled=!!BULK.run;b.textContent=BULK.run?'檢查中 '+BULK.done+'/'+BULK.total:'一鍵更新'});
+async function probe(c){
+ const t=c.tabs.find(t=>t.type==='sheet'&&(t.items||[]).some(l=>isSheetUrl(l.url)));if(!t)return null;
+ const link=t.items.find(l=>isSheetUrl(l.url)),d=await readCharacterSheet(link.url),n=statsOf(d);
+ const diff=Object.fromEntries(STATS.filter(k=>n[k]&&n[k]!==(t.stats?.[k]||'')).map(k=>[k,n[k]]));
+ const ns=skillsOf(d.skills),os=skillsOf(t.skills),skills=Object.keys(ns).length?d.skills:null;
+ const sdiff=skills?[...new Set([...Object.keys(os),...Object.keys(ns)])].filter(k=>(os[k]||'')!==(ns[k]||'')).map(k=>[k,os[k]||'',ns[k]||'']):[];
+ const had=(c.records||[]).length;(d.scenarioHistory||[]).forEach(r=>addRec(c,r.date,r.name,r.kp,r.reward,r.description));
+ const added=(c.records||[]).length-had,changed=Object.keys(diff).length+sdiff.length>0;
+ if(changed)seen[t.id]={url:link.url,diff,skills,sdiff,msg:''};else delete seen[t.id];
+ DOT.set(c.id,'sheet',changed);if(added>0)DOT.set(c.id,'rec',true);
+ return{changed,added}}
+async function bulk(){if(BULK.run)return;
+ const list=S.chars.filter(c=>c.tabs.some(t=>t.type==='sheet'&&(t.items||[]).some(l=>isSheetUrl(l.url))));
+ if(!list.length){toast('還沒有角色設定試算表連結');return}
+ BULK.run=1;BULK.done=0;BULK.total=list.length;paint();
+ let fail=0,sk=0,rc=0;const q=[...list];
+ await Promise.all([0,1,2].map(async()=>{for(let c;(c=q.shift());){try{const r=await probe(c);if(r){if(r.changed)sk++;rc+=r.added}}catch(e){fail++}BULK.done++;paint()}}));
+ BULK.run=0;save();render();
+ toast('已檢查 '+list.length+' 張：新增劇本 '+rc+' 筆、技能有變化 '+sk+' 張'+(fail?'、'+fail+' 張讀取失敗':''))}
+document.addEventListener('click',e=>{if(e.target.closest('[data-bulk]'))bulk()});
+if(window.CSORT){const bar0=CSORT.bar;CSORT.bar=()=>bar0()+(EDIT?'<button type="button" class="btn sm" data-bulk="1"'+(BULK.run?' disabled':'')+' title="一張一張檢查試算表有沒有新劇本、技能變化">'+(BULK.run?'檢查中 '+BULK.done+'/'+BULK.total:'一鍵更新')+'</button>':'')}
 })();

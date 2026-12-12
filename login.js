@@ -86,7 +86,7 @@ async function uploadImages(){for(;;){swapImgs(S);const todo=[...imgNames()];if(
 
 /* ---------- 存檔 ---------- */
 function serialize(){const d={...S};delete d.sample;return JSON.stringify(d,null,2)}
-const persist=()=>{clearTimeout(persistT);if(!GUEST)return DB.set('state:'+ACC,JSON.stringify({data:S,dirty:DIRTY,md5:SYNC.md5,refs:SYNC.refs}));
+const persist=()=>{clearTimeout(persistT);if(!GUEST)return DB.set('state:'+ACC,JSON.stringify({data:S,dirty:DIRTY,md5:SYNC.md5,refs:SYNC.refs,fid:SYNC.fileId}));
  const v=VER;return DB.set(GSTATE,JSON.stringify({data:S})).then(ok=>{if(ok&&v===VER){DIRTY=false;status()}return ok})};
 function schedule(ms=2500){clearTimeout(pushT);pushT=setTimeout(()=>push(),ms)}
 function save(){if(!READY)return;VER++;DIRTY=true;status();clearTimeout(persistT);persistT=setTimeout(async()=>{const ok=await persist();if(!ok&&!save.w){save.w=1;toast(GUEST?'這個瀏覽器存不下，訪客資料沒有儲存成功':'這個瀏覽器無法暫存，請等右上角顯示「已儲存」再關閉頁面')}},350);if(!GUEST)schedule()}
@@ -129,7 +129,7 @@ function blankData(){return norm({templates:[{id:'tcoc',name:'CoC 7e 調查員',
 function oldLocal(){return new Promise(res=>{try{const r=indexedDB.open('trpg-none',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>res(null);r.onsuccess=()=>{try{const q=r.result.transaction('kv').objectStore('kv').get('state');q.onsuccess=()=>{try{const d=JSON.parse(q.result);res(d&&!d.sample&&(d.chars?.length||d.worlds?.length)?d:null)}catch(e){res(null)}};q.onerror=()=>res(null)}catch(e){res(null)}}}catch(e){res(null)}})}
 async function connect(){gate('',true);
  try{const me=await gjson('https://www.googleapis.com/oauth2/v3/userinfo');ACC=me.email||me.sub;store.set(AKEY,ACC);
-  await ensureFolders();
+  await ensureFolders();saveIds();
   let local=null;try{local=JSON.parse(await DB.get('state:'+ACC)||'null')}catch(e){}
   const file=await findOne('data',ROOT);let offer=null;
   SYNC={fileId:file?.id||'',md5:'',refs:[]};DIRTY=false;CONFLICT=false;NEEDAUTH=false;FAILED='';
@@ -159,7 +159,7 @@ function importData(d){const paths=[...oldPaths(d,new Set())];
   onOk:f=>{let base=vals(f).base.trim();if(!/^https?:\/\//.test(base)){toast('請填完整網址');return false}if(!base.endsWith('/'))base+='/';const note=el.querySelector('[data-err]'),btn=f.querySelector('[type=submit]');btn.disabled=true;
    (async()=>{try{const map=new Map();let i=0;for(const p of paths){note.textContent=`抓取中 ${++i}/${paths.length}…`;const r=await fetch(base+p);if(!r.ok)throw new Error(`抓不到 ${p}（${r.status}）`);const b=await r.blob();map.set(p,await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(b)}))}
      const out=JSON.parse(JSON.stringify(d),(k,v)=>typeof v!=='string'?v:map.get(v)||v.replace(OLDMD,(a,p)=>map.has(p)?']('+map.get(p)+')':a));el.close();apply(out)}catch(e){note.textContent=e.message+'。資料沒有匯入。';btn.disabled=false}})();return false}})}
-async function logout(){const run=async()=>{if(!DIRTY)await DB.wipe(ACC);dropToken();store.set(AKEY,'');ACC='';ROOT=IMGDIR='';S=blankData();DIRTY=false;clearTimeout(pushT);URLS.forEach(u=>URL.revokeObjectURL(u));URLS.clear();gate()};
+async function logout(){const run=async()=>{if(!DIRTY)await DB.wipe(ACC);dropToken();store.set(AKEY,'');store.set(IKEY,'');ACC='';ROOT=IMGDIR='';S=blankData();DIRTY=false;clearTimeout(pushT);URLS.forEach(u=>URL.revokeObjectURL(u));URLS.clear();gate()};
  if(DIRTY)confirmBox('還有沒儲存的修改','現在登出，這些修改會留在這個瀏覽器，下次用同一個帳號登入時再存到雲端。',run,'登出');else run()}
 function drivePanel(){if(GUEST)return `<p style="margin:0">目前是<b>訪客</b>。修改只存在這個瀏覽器，不會同步到雲端。清除瀏覽器資料的話會一起消失。</p>
  <div class="row"><button class="btn pri" data-act="exitGuest">離開訪客模式</button><button class="btn" data-act="wipeGuest">清除訪客資料並離開</button></div>`;
@@ -167,13 +167,46 @@ function drivePanel(){if(GUEST)return `<p style="margin:0">目前是<b>訪客</b
  <div class="row"><a class="btn" href="https://drive.google.com/drive/folders/${esc(ROOT)}" target="_blank" rel="noopener">打開雲端資料夾</a><button class="btn" data-act="sync">${ic('cloud')}<span>立即儲存</span></button><button class="btn" data-act="reload">重新從雲端載入</button><button class="btn" data-act="clearCache">清除瀏覽器圖片快取</button><button class="btn" data-act="logout">登出</button></div>
  <p class="note" style="margin:0">刪掉的圖片會移到雲端硬碟垃圾桶，30 天內可以救回。垃圾桶裡的檔案仍然占容量，想立刻省空間請清空垃圾桶。</p>`}
 
+/* ---------- 快速啟動：先用這個瀏覽器暫存的資料開啟，再到背景和雲端核對 ----------
+   重新整理不必再停在「載入中」。Google 的登入憑證本身只有約 1 小時（沒有後端就無法延長），
+   過期後仍可先看暫存內容，要存檔時再登入一次；修改會先留在瀏覽器，不會遺失。 */
+const IKEY='oc-ids',AUTO_REAUTH=true;let STALE=false,AUTOTRY=false,WARNED=false;
+function saveIds(){store.set(IKEY,JSON.stringify({acc:ACC,root:ROOT,img:IMGDIR}))}
+async function fastStart(){const who=store.get(AKEY);if(!who)return false;
+ let local=null;try{local=JSON.parse(await DB.get('state:'+who)||'null')}catch(e){}
+ if(!local||!local.data||!(local.md5||local.dirty))return false;
+ try{S=norm(local.data)}catch(e){return false}
+ ACC=who;SYNC={fileId:local.fid||'',md5:local.md5||'',refs:local.refs||[]};DIRTY=!!local.dirty;CONFLICT=false;FAILED='';
+ try{const ids=JSON.parse(store.get(IKEY)||'null');if(ids&&ids.acc===who){ROOT=ids.root||'';IMGDIR=ids.img||''}}catch(e){}
+ READY=true;STALE=true;R=parse(location.hash);applyLook();render();
+ if(readToken()){NEEDAUTH=false;revalidate()}else{NEEDAUTH=true;status()}
+ return true}
+/* 背景核對：雲端沒變就什麼都不做；雲端有新版而你還沒改東西，就換成雲端版本；你有未儲存的修改，交給存檔流程處理衝突 */
+async function revalidate(){if(GUEST||!READY||BUSY)return;
+ try{if(!ROOT||!IMGDIR){await ensureFolders();saveIds()}
+  if(DIRTY){STALE=false;push();return}
+  const v0=VER;let cur=null;
+  if(SYNC.fileId){try{cur=await gjson(`${API}/files/${SYNC.fileId}?fields=id,md5Checksum,trashed`,{cache:'no-store'})}catch(e){if(e.status!==404)throw e}if(cur&&cur.trashed)cur=null}
+  if(!cur){const f=await findOne('data',ROOT);if(f){cur=f;SYNC.fileId=f.id}}
+  if(!cur||cur.md5Checksum===SYNC.md5){STALE=false;return}
+  if(DIRTY||VER!==v0){STALE=false;push();return}
+  await takeCloud();STALE=false;toast('已同步雲端最新內容')}
+ catch(e){if(e.auth){NEEDAUTH=true;status()}else if(!WARNED){WARNED=true;toast('暫時無法和雲端核對，目前顯示的是瀏覽器暫存的內容')}}}
+/* 重新取得授權之後，補做一次核對 */
+const askToken0=askToken;
+askToken=async function(){await askToken0.apply(this,arguments);NEEDAUTH=false;AUTOTRY=false;if(STALE&&READY&&!GUEST)setTimeout(revalidate,0)};
+/* 憑證過期時，第一次點頁面就自動試著靜默續期（已授權過的帳號通常會自己完成）；失敗就維持原本的「重新登入以儲存」按鈕 */
+document.addEventListener('click',e=>{if(!AUTO_REAUTH||AUTOTRY||GUEST||!READY||!NEEDAUTH)return;
+ if(e.target.closest('[data-act=sync],[data-act=login],[data-act=otherAccount]'))return;
+ AUTOTRY=true;askToken().then(()=>status(),()=>{})},true);
+
 /* ---------- boot ---------- */
 async function boot(){await DB.open();S=blankData();try{EDIT=localStorage.getItem('oc-edit')!=='0'}catch(e){EDIT=true}
  applyLook();let guest=false;try{guest=sessionStorage.getItem(GKEY)==='1'}catch(e){}
  if(!guest)loadGIS().catch(()=>{});
  window.addEventListener('beforeunload',e=>{if(DIRTY||BUSY){if(READY)persist();e.preventDefault();e.returnValue=''}});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&READY&&DIRTY){persist();push()}});
- if(guest)enterGuest();else if(readToken())connect();else gate()}
+ if(guest)enterGuest();else if(!await fastStart()){if(readToken())connect();else gate()}}
 
 /* 啟動網站（必須放在最後） */
 boot();
