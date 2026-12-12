@@ -3524,7 +3524,22 @@ main {
                 height: 15px;
             }
         }
-    </style>
+    
+/* 資料庫：瀑布流，圖片維持原本大小、不裁切；tag 在圖片下方 */
+.pvs.lib { display: flex; align-items: flex-start; gap: 14px; }
+.pvs.lib>.mcol { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.pvs.lib .pv { margin: 0; width: 100%; }
+.pvs.lib .pv>img, .pvs.lib .pv.gl>img { width: 100%; height: auto; aspect-ratio: auto; object-fit: contain; display: block; cursor: zoom-in; }
+/* 圖片卡不要白框：沒有底色、邊框，tag 直接接在圖片下面 */
+.pvs.lib .pv.gl { background: none; border: 0; border-radius: 0; overflow: visible; display: block; }
+.pvs.lib .pv.gl .nw { border-radius: 8px; }
+.pvs.lib .pv.gl .b { padding: 6px 2px 0; gap: 4px; display: block; }
+.pvs.lib .pv.gl .b .row { gap: 6px; }
+.pvs.lib .pv.gl .pact:empty { display: none; }
+.pvs.lib .pv a.tag { text-decoration: none; }
+.pvs.lib .pv a.tag:hover { color: var(--ac); }
+@media(max-width:640px) { .pvs.lib { gap: 10px; } .pvs.lib>.mcol { gap: 10px; } }
+</style>
 </head>
 <body>
     <div id="app">
