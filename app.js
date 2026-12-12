@@ -5135,7 +5135,7 @@ const isYt = u => {
     }
 };
 /* YouTube 影片資訊：優先用 YouTube Data API 取得標題與上傳日期；失敗時退回 oEmbed／noembed（只有標題） */
-const YT_API_KEY = 'AIzaSyDWZvY7rsrdq9ubwYojg8n-5u7Qr72U2N0';
+const YT_API_KEY = (window.APP_KEYS && window.APP_KEYS.google) || '';  // 金鑰放在 keys.js
 const ytId = u => {
     try {
         const x = new URL(u), h = x.hostname.replace(/^www\.|^m\./, '');

@@ -411,6 +411,24 @@ function mapCompleteCharacter(raw,url,response){
  const injuries=first(deepFind(d,['injuries','injuries_scars','scars','傷勢及傷痕','傷勢','傷痕']));const beliefs=first(deepFind(d,['beliefs','belief','思想','信念']));const importantPeople=first(deepFind(d,['importantPeople','significantPeople','重要之人','重要人物']));const importantPlaces=first(deepFind(d,['importantPlaces','meaningfulLocations','meaningfulLocation','meaningful_locations','meaningful_location','important_places','important_places_and_reasons','異於常人的力量','意義非凡之地','重要地點']));const possessions=first(deepFind(d,['treasuredPossessions','treasured_posessions','珍愛物品','寶貴之物']));const items=first(deepFind(d,['gear_and_posessions','gearAndPossessions','inventory','carriedItems','隨身物品','裝備與持有物']));const phobias=first(deepFind(d,['phobias','manias','恐懼','恐懼症','癖好']));const personality=first(deepFind(d,['personality','traits','特質','個性']));
  return {id:'CHR-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:String(name),alias:'',work:'',type:'COC／CCFOLIA 角色卡',system:first(d.system,d.ruleset,deepFind(d,['system','ruleset','系統']),'COC 克蘇魯神話 7版'),occupation:toText(occupation),age:toText(age),gender:toText(gender),player:toText(player),nationality:toText(nationality),birthplace:toText(birthplace),residence:toText(residence),portraitUrl:'',originalImageUrl:'',images:[],description:toText(bio),backstory:toText(backstory),personality:toText(personality),beliefs:toText(beliefs),injuries:toText(injuries),importantPeople:toText(importantPeople),importantPlaces:toText(importantPlaces),possessions:toText(possessions),items:toText(items),phobias:toText(phobias),notes:'',tags:[],favorite:false,status:'active',attributes:orderCocAttributes(attrFlat),skills,rawCharacter:raw,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}
 }
+// 超連結：gviz 只回傳顯示文字，網址要靠 Google Sheets API v4 讀。金鑰來自 keys.js（window.APP_KEYS.google）。
+async function readHyperlinks(info){
+ const key=(window.APP_KEYS&&window.APP_KEYS.google)||'';
+ if(!key)return [];
+ const fields='sheets(properties(sheetId,title),data(rowData(values(formattedValue,hyperlink,textFormatRuns(startIndex,format(link))))))';
+ const res=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(info.id)+'?includeGridData=true&fields='+encodeURIComponent(fields)+'&key='+encodeURIComponent(key));
+ if(!res.ok)return [];
+ const sheets=(await res.json()).sheets||[];
+ const sh=sheets.find(s=>String(s.properties.sheetId)===String(info.gid))||sheets.find(s=>s.properties.title==='人物卡')||sheets[0];
+ const out=[];
+ for(const row of sh?.data?.[0]?.rowData||[])for(const c of row.values||[]){
+  const text=c.formattedValue||'',runs=c.textFormatRuns||[];
+  const linked=runs.map((r,i)=>({r,end:i+1<runs.length?runs[i+1].startIndex:text.length})).filter(x=>x.r.format?.link?.uri);
+  if(linked.length)for(const x of linked)out.push({url:x.r.format.link.uri,name:text.slice(x.r.startIndex||0,x.end).trim()});
+  else if(c.hyperlink)out.push({url:c.hyperlink,name:text.trim()});
+ }
+ return out;
+}
 async function read(url){const info=spreadsheetInfo(url);if(!info)throw new Error('請貼上 Google 試算表網址');
   const base='https://docs.google.com/spreadsheets/d/'+encodeURIComponent(info.id)+'/gviz/tq?tqx=out:json';
   const urls=[];if(info.gid)urls.push(base+'&gid='+encodeURIComponent(info.gid)+'&_cg='+Date.now());
@@ -483,6 +501,12 @@ async function read(url){const info=spreadsheetInfo(url);if(!info)throw new Erro
   }
   DOC_RE.lastIndex=0;
   for(const row of (usedResponse?.table?.rows||[]))for(const cell of (row?.c||[]))scanDocs(String(cell?.v??cell?.f??''),'Word 文件');
+  try{for(const l of await readHyperlinks(info)){
+   if(!/docs\.google\.com\/document|drive\.google\.com\/file/.test(l.url))continue;
+   const id=(/\/d\/([\w-]+)/.exec(l.url)||[])[1];if(!id)continue;
+   const old=docUrls.find(d=>d.id===id),nm=/^https?:/i.test(l.name)?'':tidyName(l.name);
+   if(old){if(nm)old.name=nm}else addDoc(l.url,id,nm,'Word 文件');
+  }}catch(e){console.warn('[SheetReader] 超連結讀取失敗',e)}
   const docs=docUrls.map(d=>({url:d.url,name:d.name||d.fallback}));
   imported.documentLinks=docs;
   return imported}
