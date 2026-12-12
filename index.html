@@ -3539,6 +3539,22 @@ main {
 .pvs.lib .pv a.tag { text-decoration: none; }
 .pvs.lib .pv a.tag:hover { color: var(--ac); }
 @media(max-width:640px) { .pvs.lib { gap: 10px; } .pvs.lib>.mcol { gap: 10px; } }
+/* 頂部導覽列：文字連結樣式，不要按鈕外框 */
+.top .tools>a.nav, .top .tools>a.nav:hover, .top .tools>a.nav:focus-visible, .top .tools>a.nav.on {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+}
+.top .tools>a.nav { color: var(--mut); }
+.top .tools>a.nav:hover { color: var(--ink); }
+.top .tools>a.nav.on {
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 8px;
+}
 </style>
 </head>
 <body>

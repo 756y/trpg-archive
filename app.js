@@ -4758,7 +4758,7 @@ tabBody = (c, t, i) => t.type === 'sheet' ? cSheet(c, t) : t.type === 'video' ||
 let fk = 'gallery';
 function vLib() {
     const list = SEARCH.findItems(all(fk));
-    return `<section class="band"><div class="sec-h"><h2>資料庫</h2>${SEARCH.box('library')}</div><div class="sres">${SEARCH.active('library') ? `<p class="sinfo" role="status">找到 ${list.length} 筆${KIND[fk]}</p>` : ''}<div class="fchips">${Object.entries(KIND).map(([k, n]) => `<button data-t="kind" data-k="${k}" class="${k === fk ? 'on' : ''}">${n}</button>`).join('')}</div>${EDIT ? `<div class="row" style="margin:-8px 0 18px">${layBar('lib')}</div>` : ''}${!list.length ? empty('沒有符合的資料。到角色頁新增後會出現在這裡。') : lay('lib') === 'list' ? `<div class="lrows lib">${list.map(o => libRow(fk, o)).join('')}</div>` : `<div class="pvs lib">${list.map((o, n) => card(fk, o, 1).replace('<div class="pv', `<div data-n="${n}" class="pv`)).join('')}</div>`}</div></section>`
+    return `<section class="band"><div class="sec-h"><h2>作品集</h2>${SEARCH.box('library')}</div><div class="sres">${SEARCH.active('library') ? `<p class="sinfo" role="status">找到 ${list.length} 筆${KIND[fk]}</p>` : ''}<div class="fchips">${Object.entries(KIND).map(([k, n]) => `<button data-t="kind" data-k="${k}" class="${k === fk ? 'on' : ''}">${n}</button>`).join('')}</div>${EDIT ? `<div class="row" style="margin:-8px 0 18px">${layBar('lib')}</div>` : ''}${!list.length ? empty('沒有符合的資料。到角色頁新增後會出現在這裡。') : lay('lib') === 'list' ? `<div class="lrows lib">${list.map(o => libRow(fk, o)).join('')}</div>` : `<div class="pvs lib">${list.map((o, n) => card(fk, o, 1).replace('<div class="pv', `<div data-n="${n}" class="pv`)).join('')}</div>`}</div></section>`
 }
 function libRow(type, o) {
     const x = o.x,
@@ -4882,7 +4882,7 @@ parse = h => {
         v: k
     } : parse0(h)
 };
-const NAV = [['library', '資料庫'], ['characters', '角色'], ['scenarios', '劇本'], ['graph', '關係圖']];
+const NAV = [['library', '作品集'], ['characters', '角色'], ['scenarios', '劇本'], ['graph', '關係圖']];
 const top0 = topbar;
 topbar = () => top0().replace(
     '<div class="tools">',
