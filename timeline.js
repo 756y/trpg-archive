@@ -100,7 +100,7 @@ function worksView(c){const all=works(c),kinds=Object.keys(KN).filter(k=>all.som
  const list=all.filter(o=>wf==='all'||o.kind===wf),dated=list.filter(o=>o.k).sort((a,b)=>newest?b.k.localeCompare(a.k):a.k.localeCompare(b.k)),undated=list.filter(o=>!o.k);
  let y='',h='';dated.forEach(o=>{const yy=o.k.slice(0,4);if(yy!==y){y=yy;h+=`<div class="wyr">${yy}</div>`}h+=row(o,c)});
  const chips=kinds.length>1?`<div class="fchips">${[['all','全部'],...kinds.map(k=>[k,KN[k]])].map(([k,l])=>`<button class="${k===wf?'on':''}" data-tla="wf" data-id="${k}">${l}</button>`).join('')}<button data-tla="order" style="margin-left:auto">${newest?'新 → 舊':'舊 → 新'}</button></div>`:'';
- return `<p class="note">自動收集這位角色的圖片、故事、影片、BGM 和跑團紀錄，依日期排列。沒填日期的影片和圖片，選了劇本又有跑團日期時會用跑團日期。</p>${chips}
+ return `<p class="note">自動收集圖片、故事、影片、BGM 和跑團紀錄</p>${chips}
  ${dated.length?h:empty(all.length?'這一類還沒有填日期的項目。':'還沒有作品或跑團紀錄。')}
  ${undated.length?`<details class="nodate"${dated.length?'':' open'}><summary>${undated.length} 筆沒有日期，不會排進時間線${EDIT?'（按鉛筆補日期）':''}</summary>${undated.map(o=>row(o,c)).join('')}</details>`:''}`}
 
