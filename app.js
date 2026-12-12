@@ -5150,6 +5150,7 @@ const ytId = u => {
     } catch (e) {}
     return ''
 };
+let ytErr = '';
 const ytFetch = async(url, ms) => {
     const stop = new AbortController(),
     timer = setTimeout(() => stop.abort(), ms || 6000);
@@ -5173,7 +5174,18 @@ async function ytInfo(url) {
     };
     const id = ytId(url);
     if (id && YT_API_KEY) {
-        const j = await ytFetch('https://www.googleapis.com/youtube/v3/videos?part=snippet&id=' + encodeURIComponent(id) + '&key=' + YT_API_KEY);
+        let j = null;
+        try {
+            const r = await fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet&id=' + encodeURIComponent(id) + '&key=' + YT_API_KEY);
+            j = await r.json();
+            if (!r.ok) {
+                ytErr = 'API ' + r.status + '：' + ((j.error && (j.error.message || '').replace(/<[^>]+>/g, '')) || '').slice(0, 90);
+                j = null
+            } else if (!(j.items && j.items.length))
+                ytErr = '查無這部影片（可能是私人或已刪除）'
+        } catch (e) {
+            ytErr = '網路連線失敗'
+        }
         const sn = j && j.items && j.items[0] && j.items[0].snippet;
         if (sn) {
             const d = new Date(sn.publishedAt);
@@ -5282,7 +5294,7 @@ function addMedia(t, done) {
                     ok.disabled = false;
                     out.readOnly = false;
                     const bad = got.filter(x => !x).length;
-                    st.textContent = bad ? `有 ${bad} 個連結抓不到標題，可以自己填` : (dates.size ? '標題與上傳日期已帶入，可以自己修改' : '標題已帶入，可以自己修改')
+                    st.textContent = bad ? `有 ${bad} 個連結抓不到標題，可以自己填` : (dates.size ? '標題與上傳日期已帶入，可以自己修改' : '標題已帶入，可以自己修改' + (ytErr ? '（日期沒抓到：' + ytErr + '）' : ''))
                 },
                 300
             )
