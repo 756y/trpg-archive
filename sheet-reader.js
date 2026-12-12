@@ -417,7 +417,7 @@ async function readHyperlinks(info){
  if(!key)return [];
  const fields='sheets(properties(sheetId,title),data(rowData(values(formattedValue,hyperlink,textFormatRuns(startIndex,format(link))))))';
  const res=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(info.id)+'?includeGridData=true&fields='+encodeURIComponent(fields)+'&key='+encodeURIComponent(key));
- if(!res.ok)return [];
+ if(!res.ok){console.warn('[SheetReader] Sheets API 回應 '+res.status,await res.text().catch(()=>''));return []}
  const sheets=(await res.json()).sheets||[];
  const sh=sheets.find(s=>String(s.properties.sheetId)===String(info.gid))||sheets.find(s=>s.properties.title==='人物卡')||sheets[0];
  const out=[];
@@ -501,12 +501,35 @@ async function read(url){const info=spreadsheetInfo(url);if(!info)throw new Erro
   }
   DOC_RE.lastIndex=0;
   for(const row of (usedResponse?.table?.rows||[]))for(const cell of (row?.c||[]))scanDocs(String(cell?.v??cell?.f??''),'Word 文件');
-  try{for(const l of await readHyperlinks(info)){
-   if(!/docs\.google\.com\/document|drive\.google\.com\/file/.test(l.url))continue;
-   const id=(/\/d\/([\w-]+)/.exec(l.url)||[])[1];if(!id)continue;
-   const old=docUrls.find(d=>d.id===id),nm=/^https?:/i.test(l.name)?'':tidyName(l.name);
-   if(old){if(nm)old.name=nm}else addDoc(l.url,id,nm,'Word 文件');
-  }}catch(e){console.warn('[SheetReader] 超連結讀取失敗',e)}
+  try{
+   const links=await readHyperlinks(info);
+   const bsText=String(imported.backstory||'');
+   let bsLeft=bsText,bsHit=false;
+   for(const l of links){
+    const raw=String(l.name||'').trim(),nm=/^https?:/i.test(raw)?'':tidyName(raw);
+    const inBackstory=!!raw&&bsText.includes(raw);
+    const isDoc=/docs\.google\.com\/document|drive\.google\.com\/file/.test(l.url);
+    if(!isDoc&&!inBackstory)continue;   // 背景故事裡的連結不限網站；其他位置只收 Google 文件／Drive
+    const id=(/\/d\/([\w-]+)/.exec(l.url)||[])[1]||l.url;
+    const old=docUrls.find(d=>d.id===id);
+    if(old){if(nm)old.name=nm}else addDoc(l.url,id,nm,inBackstory?'背景故事':'Word 文件');
+    if(inBackstory){bsHit=true;bsLeft=bsLeft.split(raw).join('')}
+   }
+   // 背景故事整格只是連結文字時，不再當背景文字顯示（和貼網址的處理一致）；還有其他長文字就保留原文
+   if(bsHit){const left=bsLeft.replace(/[ \t]+\n/g,'\n').trim();if(!(/[\p{L}\p{N}]/u.test(left)&&(left.length>40||left.includes('\n'))))imported.backstory=''}
+  }catch(e){console.warn('[SheetReader] 超連結讀取失敗',e)}
+  // 只有純連結、抓不到名稱的 Google 文件：用 Drive API 補標題（文件需為「知道連結的人可檢視」，查不到就維持原樣）
+  const gkey=(window.APP_KEYS&&window.APP_KEYS.google)||'';
+  if(gkey){
+   await Promise.all(docUrls.filter(d=>!d.name&&/^[\w-]+$/.test(d.id)).map(async d=>{
+    try{
+     const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(d.id)+'?fields=name&supportsAllDrives=true&key='+encodeURIComponent(gkey));
+     if(!r.ok)return;
+     const n=tidyName(String((await r.json()).name||'').replace(/\.(docx?|pdf|txt|rtf|odt)$/i,''));
+     if(n)d.name=n;
+    }catch(e){}
+   }));
+  }
   const docs=docUrls.map(d=>({url:d.url,name:d.name||d.fallback}));
   imported.documentLinks=docs;
   return imported}
