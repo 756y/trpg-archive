@@ -55,7 +55,7 @@ const DOCRE=/https?:\/\/(?:docs\.google\.com\/document\/(?:u\/\d+\/)?d\/|drive\.
 function pullDocs(c){const f=(c.fields||[]).find(f=>norml(f.label)==='背景故事');if(!f||!f.value)return false;
  const v=String(f.value),ms=[...v.matchAll(DOCRE)];if(!ms.length)return false;
  let t=c.tabs.find(t=>t.type==='sheet');if(!t){t=newTab('sheet',TYPES.sheet.name);c.tabs.push(t)}t.items=t.items||[];
- for(const m of ms)if(!t.items.some(x=>docId(x.url)===m[1]))t.items.push({id:uid(),title:'背景故事',url:m[0].replace(/[),.;，。、）]+$/,'')});
+ for(const m of ms)if(!t.items.some(x=>docId(x.url)===m[1]))t.items.push({id:uid(),title:'Word 文件',url:m[0].replace(/[),.;，。、）]+$/,'')});
  f.value=v.replace(DOCRE,'').replace(/[ \t\u3000]+$/gm,'').replace(/\n{3,}/g,'\n\n').trim();return true}
 let swept=0;
 const tb=tabBody;tabBody=(c,t,i)=>{if(!swept&&S.chars){swept=1;if(S.chars.map(c=>moveDocs(c)|pullDocs(c)).some(Boolean))save()}if(t.type!=='intro')return tb(c,t,i);if(EDIT)migrate(c);const h=tb(c,t,i),k=h.lastIndexOf('<div class="long"><div><h3>經歷過的模組');return (k<0?h:h.slice(0,k))+recDot(c,records(c))};

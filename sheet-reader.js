@@ -484,17 +484,12 @@ async function read(url){const info=spreadsheetInfo(url);if(!info)throw new Erro
    docUrls.push({id,url:rawUrl.replace(/[),.;，。、）]+$/,''),name:name||'',fallback});
   };
   const scanDocs=(text,fallback)=>{
-   let last=0;
-   for(const m of String(text||'').matchAll(DOC_RE)){
-    const before=String(text).slice(last,m.index).split('\n').pop();last=m.index+m[0].length;
-    const name=tidyName(before);
-    addDoc(m[0],m[1],name.length<=40?name:'',fallback);
-   }
+   for(const m of String(text||'').matchAll(DOC_RE))addDoc(m[0],m[1],'',fallback);
   };
   const bs=String(imported.backstory||'');
   if(DOC_RE.test(bs)){
    DOC_RE.lastIndex=0;
-   scanDocs(bs,'背景故事');
+   scanDocs(bs,'Word 文件');
    const left=bs.replace(DOC_RE,'').replace(/[ \t]+\n/g,'\n').trim();
    // 剩下的只是「標題＋網址」這種短短一行時，一併視為連結名稱，不留在背景文字裡
    imported.backstory=(/[\p{L}\p{N}]/u.test(left)&&(left.length>40||left.includes('\n')))?left:'';
@@ -512,7 +507,7 @@ async function read(url){const info=spreadsheetInfo(url);if(!info)throw new Erro
     if(!isDoc&&!inBackstory)continue;   // 背景故事裡的連結不限網站；其他位置只收 Google 文件／Drive
     const id=(/\/d\/([\w-]+)/.exec(l.url)||[])[1]||l.url;
     const old=docUrls.find(d=>d.id===id);
-    if(old){if(nm)old.name=nm}else addDoc(l.url,id,nm,inBackstory?'背景故事':'Word 文件');
+    if(old){if(nm)old.name=nm}else addDoc(l.url,id,nm,'Word 文件');
     if(inBackstory){bsHit=true;bsLeft=bsLeft.split(raw).join('')}
    }
    // 背景故事整格只是連結文字時，不再當背景文字顯示（和貼網址的處理一致）；還有其他長文字就保留原文
