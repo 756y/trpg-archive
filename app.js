@@ -757,18 +757,24 @@ function footer() {
 
 /* ---------- home ---------- */
 /* 排列方式：S.site.lay = {chars:'grid'|'list', worlds:'grid'|'list'}，只有編輯模式看得到切換鈕，訪客會看到你選的排列 */
-const lay = k => (S.site.lay && S.site.lay[k]) === 'list' ? 'list' : 'grid';
+const lay = k => {
+    const m = S.site.lay || {};
+    const v = m[k] !== undefined ? m[k] : (k.startsWith('lib-') ? m.lib : undefined);
+    return v === 'list' ? 'list' : 'grid'
+};
+/* 作品集：圖片、故事、影片、BGM 各自一組排列方式與每列數量 */
+const libK = () => 'lib-' + fk;
 /* 每列幾個：S.site.cols，手機與電腦各存一份（手機的 key 後面加 -m） */
 const mqPhone = matchMedia('(max-width:640px)');
-const colKey = k => k + (mqPhone.matches ? '-m' : '');
+const colKey = k => k + (lay(k) === 'list' ? '-l' : '') + (mqPhone.matches ? '-m' : '');
 const colsOf = k => {
     const n = +(S.site.cols || {})[colKey(k)];
-    return n >= 1 && n <= 10 ? Math.round(n) : 0
+    return n >= 1 && n <= 10 ? Math.min(6, Math.round(n)) : 0
 };
 const colsStyle = k => colsOf(k) ? ` style="grid-template-columns:repeat(${colsOf(k)},minmax(0,1fr))"` : '';
-const colSlider = k => lay(k) === 'grid' && k !== 'lib' ? E(
-    `<label class="colr"><input type="range" min="1" max="10" step="1" value="${colsOf(k) || (mqPhone.matches ? 3 : 5)}" data-cols="${k}" aria-label="每列幾個"><span class="cv">${colsOf(k) || ''}</span><small>個／列</small></label>`
-) : '';
+const colSlider = k => E(
+    `<label class="colr"><input type="range" min="1" max="6" step="1" value="${colsOf(k) || (lay(k) === 'list' ? 1 : mqPhone.matches ? 3 : 5)}" data-cols="${k}" aria-label="每列幾個"><span class="cv">${colsOf(k) || ''}</span><small>個／列</small></label>`
+);
 const layBar = k => E(
     `<div class="seg lay" role="group" aria-label="排列方式">${[['grid', '圖表'], ['list', '列表']].map(
         ([v, l]) => `<button type="button" data-act="lay" data-k="${k}" data-v="${v}" class="${lay(k) === v ? 'on' : ''}" aria-pressed="${lay(k) === v}" aria-label="${l}" title="${l}">${ic(v)}</button>`
@@ -780,10 +786,10 @@ const charList = (cs, sid) => {
     list = srt ? CSORT.apply(cs) : cs,
     dr = !!srt && CSORT.canDrag(),
     at = dr ? ' data-sort="Char"' : '';
-    return lay('chars') === 'list' ? `<div class="lrows"${at}>${list.map(c => crow(c, sid || dr, dr)).join('')}</div>` : `<div class="cgrid" data-colgrid="chars"${colsStyle('chars')}${at}>${list.map(c => ccard(c, sid || dr, dr)).join('')}</div>`
+    return lay('chars') === 'list' ? `<div class="lrows" data-colgrid="chars"${colsStyle('chars')}${at}>${list.map(c => crow(c, sid || dr, dr)).join('')}</div>` : `<div class="cgrid" data-colgrid="chars"${colsStyle('chars')}${at}>${list.map(c => ccard(c, sid || dr, dr)).join('')}</div>`
 };
 const wrow = w => CARD.wrow(w);
-const worldList = ws => lay('worlds') === 'list' ? `<div class="lrows" data-sort="World">${ws.map(wrow).join('')}</div>` : `<div class="wgrid" data-sort="World" data-colgrid="worlds"${colsStyle('worlds')}>${ws.map(wcard).join('')}</div>`;
+const worldList = ws => lay('worlds') === 'list' ? `<div class="lrows" data-sort="World" data-colgrid="worlds"${colsStyle('worlds')}>${ws.map(wrow).join('')}</div>` : `<div class="wgrid" data-sort="World" data-colgrid="worlds"${colsStyle('worlds')}>${ws.map(wcard).join('')}</div>`;
 function vHome() {
     if (R.v === 'library')
         return vLib();
@@ -4732,8 +4738,14 @@ function card(type, o, who) {
         'auto;aspect-ratio:16/9') : '';
     if (type === 'gallery')
         media = nwImg(x, `<img ${IM(x.img)} alt="${esc(title)}" data-zoom data-group="lib" data-href="#c-${o.c.id}-${o.t.id}" data-cap="${esc(title || o.c.name)}" loading="lazy" decoding="async" style="width:100%;height:auto;display:block">`);
-    const link = type === 'articles' ? `<a href="#c-${o.c.id}-${o.t.id}-${x.id}">閱讀故事</a>` : type === 'video' ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">開啟連結</a>` : type === 'bgm' ? `<button class="btn sm pri" data-t="play" data-k="${o.c.id}/${o.t.id}/${x.id}">播放</button>` : '';
-    return `<div class="pv${type === 'gallery' ? ' gl' : ''}">${media}<div class="b">${title ? `<h3>${esc(title)}</h3>` : ''}<div class="row">${sub}</div>${x.lyrics ? `<details><summary>歌詞</summary><div class="prose">${md(x.lyrics)}</div></details>` : ''}<div class="row pact">${link}${type === 'video' || type === 'bgm' ? acts(o) : ''}</div></div></div>`
+    if (type === 'bgm' && !title)
+        title = 'BGM';
+    const tl = type === 'articles' ? `<a href="#c-${o.c.id}-${o.t.id}-${x.id}">${esc(title)}</a>`
+        : type === 'video' && x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(title)}</a>`
+        : type === 'bgm' ? `<a href="#" data-t="play" data-k="${o.c.id}/${o.t.id}/${x.id}">${esc(title)}</a>`
+        : esc(title);
+    const link = '';
+    return `<div class="pv${type === 'gallery' ? ' gl' : ''}">${media}<div class="b">${title ? `<h3>${tl}</h3>` : ''}<div class="row">${sub}</div>${x.lyrics ? `<details><summary>歌詞</summary><div class="prose">${md(x.lyrics)}</div></details>` : ''}<div class="row pact">${link}${type === 'video' || type === 'bgm' ? acts(o) : ''}</div></div></div>`
 }
 const grid = (h, msg) => h ? `<div class="pvs">${h}</div>` : empty(msg);
 function cMedia(c, t) {
@@ -4758,7 +4770,7 @@ tabBody = (c, t, i) => t.type === 'sheet' ? cSheet(c, t) : t.type === 'video' ||
 let fk = 'gallery';
 function vLib() {
     const list = SEARCH.findItems(all(fk));
-    return `<section class="band"><div class="sec-h"><h2>作品集</h2>${SEARCH.box('library')}</div><div class="sres">${SEARCH.active('library') ? `<p class="sinfo" role="status">找到 ${list.length} 筆${KIND[fk]}</p>` : ''}<div class="fchips">${Object.entries(KIND).map(([k, n]) => `<button data-t="kind" data-k="${k}" class="${k === fk ? 'on' : ''}">${n}</button>`).join('')}</div>${EDIT ? `<div class="row" style="margin:-8px 0 18px">${layBar('lib')}</div>` : ''}${!list.length ? empty('沒有符合的資料。到角色頁新增後會出現在這裡。') : lay('lib') === 'list' ? `<div class="lrows lib">${list.map(o => libRow(fk, o)).join('')}</div>` : `<div class="pvs lib">${list.map((o, n) => card(fk, o, 1).replace('<div class="pv', `<div data-n="${n}" class="pv`)).join('')}</div>`}</div></section>`
+    return `<section class="band"><div class="sec-h"><h2>作品集</h2>${SEARCH.box('library')}</div><div class="sres">${SEARCH.active('library') ? `<p class="sinfo" role="status">找到 ${list.length} 筆${KIND[fk]}</p>` : ''}<div class="fchips">${Object.entries(KIND).map(([k, n]) => `<button data-t="kind" data-k="${k}" class="${k === fk ? 'on' : ''}">${n}</button>`).join('')}</div>${EDIT ? `<div class="row" style="margin:-8px 0 18px">${layBar(libK())}</div>` : ''}${!list.length ? empty('沒有符合的資料。到角色頁新增後會出現在這裡。') : lay(libK()) === 'list' ? `<div class="lrows lib" data-colgrid="${libK()}"${colsStyle(libK())}>${list.map(o => libRow(fk, o)).join('')}</div>` : `<div class="pvs lib" data-colgrid="${libK()}">${list.map((o, n) => card(fk, o, 1).replace('<div class="pv', `<div data-n="${n}" class="pv`)).join('')}</div>`}</div></section>`
 }
 function libRow(type, o) {
     const x = o.x,
@@ -4775,14 +4787,14 @@ function libRow(type, o) {
         else
             th = `<div class="ph"><span>${esc(KIND[type]?.[0] || '')}</span></div>`;
     if (type === 'articles')
-        link = `<a href="#c-${o.c.id}-${o.t.id}-${x.id}">閱讀</a>`;
+        link = '';
     else
         if (type === 'video')
-            link = `<a href="${esc(x.url)}" target="_blank" rel="noopener">開啟</a>`;
+            link = '';
         else
             if (type === 'bgm')
-                link = `<button class="btn sm pri" data-t="play" data-k="${o.c.id}/${o.t.id}/${x.id}">播放</button>`;
-    return `<div class="lrow li"><span class="th w sq">${th}</span><span class="t"><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="la">${link}${type === 'video' || type === 'bgm' ? acts(o) : ''}</span></div>`
+                link = '';
+    return `<div class="lrow li"><span class="th w sq">${th}</span><span class="t"><b>${type === 'articles' ? `<a href="#c-${o.c.id}-${o.t.id}-${x.id}">${esc(title)}</a>` : type === 'video' && x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(title)}</a>` : type === 'bgm' ? `<a href="#" data-t="play" data-k="${o.c.id}/${o.t.id}/${x.id}">${esc(title || 'BGM')}</a>` : esc(title)}</b><small>${esc(sub)}</small></span><span class="la">${link}${type === 'video' || type === 'bgm' ? acts(o) : ''}</span></div>`
 }
 
 function vScn() {
@@ -4917,8 +4929,11 @@ document.addEventListener(
             [colKey(k)]: n
         });
         const g = app.querySelector(`[data-colgrid="${k}"]`);
-        if (g)
-            g.style.gridTemplateColumns = `repeat(${n},minmax(0,1fr))`;
+        if (g && g.matches('.pvs.lib'))
+            layLib();
+        else
+            if (g)
+                g.style.gridTemplateColumns = `repeat(${n},minmax(0,1fr))`;
         const v = t.parentElement.querySelector('.cv');
         if (v)
             v.textContent = n
@@ -4937,8 +4952,8 @@ function syncCols() {
             v = r.parentElement.querySelector('.cv');
             if (!g || !v || colsOf(r.dataset.cols))
                 return;
-            const n = Math.min(10,
-            Math.max(1, getComputedStyle(g).gridTemplateColumns.split(' ').length));
+            const n = Math.min(6,
+            Math.max(1, +g.dataset.cn || getComputedStyle(g).gridTemplateColumns.split(' ').length));
             r.value = n;
             v.textContent = n
         }
@@ -4952,7 +4967,7 @@ function layLib() {
             return;
         items.sort((x, y) => (+x.dataset.n || 0) - (+y.dataset.n || 0));
         const w = g.clientWidth || app.clientWidth,
-        n = mqPhone.matches ? 2 : Math.max(1, Math.min(3, Math.floor((w + 14) / 274)));
+        n = colsOf(g.dataset.colgrid) || (mqPhone.matches ? 2 : Math.max(1, Math.min(3, Math.floor((w + 14) / 274))));
         if (g.dataset.cn == n && g.querySelectorAll(':scope>.mcol').length === n)
             return;
         g.dataset.cn = n;
@@ -4976,8 +4991,8 @@ addEventListener('resize', () => {
 const render1 = render;
 render = function () {
     render1();
-    syncCols();
-    layLib()
+    layLib();
+    syncCols()
 };
 A.lay = d => {
     S.site.lay = Object.assign({}, S.site.lay, {
@@ -5231,6 +5246,8 @@ function addMedia(t, done) {
                 lines = v.titles.split('\n');
                 if (!need(u.length, '請貼上 http 開頭的連結'))
                     return false;
+                if (t.type === 'bgm' && !need(u.every((_, i) => (lines[i] || '').trim()), 'BGM 每個連結都要填標題'))
+                    return false;
                 u.forEach(
                     (url, i) => t.items.push(
                         {
@@ -5309,6 +5326,8 @@ document.addEventListener(
             return;
         const a = b.dataset.t,
         k = b.dataset.k || '';
+        if (a === 'play' && b.tagName === 'A')
+            e.preventDefault();
         const[cid, tid, id] = k.split('/');
         const c = cid && C(cid),
         t = c && tid && tabOf(cid, tid),
@@ -5396,6 +5415,8 @@ document.addEventListener(
                                                         onOk: f => {
                                                             const v = vals(f);
                                                             if (!need(safeUrl(v.url), '請填正確連結'))
+                                                                return false;
+                                                            if (t.type === 'bgm' && !need((v.title || '').trim(), 'BGM 一定要有標題'))
                                                                 return false;
                                                             Object.assign(x, v, {
                                                                 url: safeUrl(v.url)
