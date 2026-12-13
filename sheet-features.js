@@ -100,15 +100,16 @@
     }
     /* 經歷模組：日期｜劇本｜KP｜獎勵｜描述 */
     const iso = v => {
-        v = String(v || '').trim();
-        let m = /^Date\((\d+),(\d+),(\d+)/.exec(v);
+        v = String(v ?? '').trim();
+        const pad = n => String(n).padStart(2, '0'), ok = (y, m, d) => m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${pad(m)}-${pad(d)}` : v;
+        let m = /^Date\((\d+),\s*(\d+),\s*(\d+)/.exec(v);
         if (m)
-            m = [0, m[1], +m[2] + 1, m[3]];
-        else
-            m = /^(\d{4})\D(\d{1,2})\D(\d{1,2})日?$/.exec(v);
-        return m ? `${m[1]}-${String(m[2]).padStart(2,
-        '0')}-${String(m[3]).padStart(2,
-        '0')}` : v
+            return ok(m[1], +m[2] + 1, +m[3]);
+        m = /^(\d{4})\s*\D\s*(\d{1,2})\s*\D\s*(\d{1,2})\s*(?:日|号|號)?(?:[\sT].*)?$/.exec(v);
+        if (m)
+            return ok(m[1], +m[2], +m[3]);
+        m = /^(\d{4})(\d{2})(\d{2})$/.exec(v);
+        return m ? ok(m[1], +m[2], +m[3]) : v
     };
     const dot = v => /^\d{4}-\d\d-\d\d$/.test(v) ? v.split('-').map(Number).join('.') : v;
     function world(c, name) {
@@ -199,12 +200,22 @@
             save()
     }
     function records(c) {
+        let fixed = 0;
+        (c.records || []).forEach(r => {
+            const d = iso(r.date);
+            if (d !== r.date) {
+                r.date = d;
+                fixed++
+            }
+        });
+        if (fixed)
+            save();
         const list = [...(c.records || [])].sort((a,
         b) => String(a.date).localeCompare(String(b.date)));
         const rest = scnsOf(c).filter(w => !list.some(r => r.w === w.id)),
         tag = (id, n) => W(id) ? `<a class="chip" style="padding-left:12px" href="#w-${id}">${esc(W(id).name)}</a>` : esc(n);
         return `<div class="long"><div><h3>經歷過的劇本</h3>${list.map(
-            r => `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px"><span>${esc(dot(r.date))}</span><b>${tag(r.w,
+            r => `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px"><span>${esc(r.date)}</span><b>${tag(r.w,
             r.name)}</b>${r.kp ? `<span>KP：${esc(r.kp)}</span>` : ''}${E(
                 `<span style="margin-left:auto"><button class="ib sm" data-rec="${c.id}/${r.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-rdel="${c.id}/${r.id}" aria-label="刪除">${ic('trash')}</button></span>`
             )}</div>${r.reward ? `<div style="margin-top:4px;white-space:pre-wrap"><span style="color:var(--mut)">獎勵：</span>${esc(r.reward)}</div>` : ''}${r.desc ? `<div style="margin-top:4px;white-space:pre-wrap"><span style="color:var(--mut)">描述：</span>${esc(r.desc)}</div>` : ''}</div>`
@@ -310,7 +321,7 @@
                     if (!need(name, '請填寫劇本'))
                         return false;
                     const o = {
-                        date: v.date || r?.date || '',
+                        date: iso(v.date || r?.date || ''),
                         name,
                         w: world(c, name),
                         kp: v.kp,

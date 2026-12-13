@@ -2762,7 +2762,7 @@ function artForm(cid, tid, aid) {
     modal(
         {
             title: a ? '編輯文章' : '寫新文章',
-            body: fld('標題', inp('title', a?.title || '')) + fld('日期', inp('date', a ? a.date : today())) + fldD('封面圖（可不放）', imgFA('cover', a?.cover, 2000, a)) + fldD('文章裡還有誰', charPick(a?.with, cid), '勾選的角色，文章也會出現在他們的文章分頁') + rField(a?.rate) + fld('內文', ta('body', a?.body || '', 16), MDHINT),
+            body: fld('標題', inp('title', a?.title || '')) + fldD('日期', typeof dtField === 'function' ? dtField('date', a ? a.date : today(), '例如：2026-05-20') : inp('date', a ? a.date : today())) + fldD('封面圖（可不放）', imgFA('cover', a?.cover, 2000, a)) + fldD('文章裡還有誰', charPick(a?.with, cid), '勾選的角色，文章也會出現在他們的文章分頁') + rField(a?.rate) + fld('內文', ta('body', a?.body || '', 16), MDHINT),
             onOk: f => {
                 const v = vals(f);
                 if (!need(v.title, '請填寫標題'))
