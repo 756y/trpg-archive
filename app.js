@@ -1000,6 +1000,24 @@ document.addEventListener(
     'change',
     e => {
         const t = e.target;
+        if (!t.dataset || t.dataset.nav === undefined)
+            return;
+        const hide = new Set(S.site.hideNav || []);
+        if (t.checked)
+            hide.delete(t.dataset.nav);
+        else
+            hide.add(t.dataset.nav);
+        if (NAV.every(([k]) => hide.has(k)))
+            hide.delete(t.dataset.nav);
+        S.site.hideNav = [...hide];
+        save();
+        render()
+    }
+);
+document.addEventListener(
+    'change',
+    e => {
+        const t = e.target;
         if (t.dataset && t.dataset.gsel !== undefined) {
             gScn = t.value || 'all';
             render()
@@ -1737,6 +1755,9 @@ function vSettings() {
         ([k, l]) => `<button class="${s.theme === k ? 'on' : ''}" data-act="theme" data-v="${k}">${l}</button>`
     ).join('')}</div></div>
  <div class="fl"><span>關係圖</span><label class="ck"><input type="checkbox" data-gav ${s.graphAvatar === false ? '' : 'checked'}>顯示角色頭像</label></div>
+ <div class="fl"><span>頂列分頁</span><div class="row">${NAV.map(
+        ([k, l]) => `<label class="ck"><input type="checkbox" data-nav="${k}" ${(s.hideNav || []).includes(k) ? '' : 'checked'}>${esc(L(l))}</label>`
+    ).join('')}</div><small>取消勾選的分頁不會顯示在頂列（至少要留一個）。</small></div>
  <div class="demo"><span class="btn pri">主要按鈕</span><span class="tag acc">標籤</span><span class="ln">連結文字</span><span class="note" style="margin:0">預覽重點色</span></div></section>
  ${CARD.panel()}
  <section>${fold(
@@ -4922,7 +4943,7 @@ const NAV = [['library', 'navLibrary'], ['characters', 'chars'], ['scenarios', '
 const top0 = topbar;
 topbar = () => top0().replace(
     '<div class="tools">',
-    '<div class="tools">' + NAV.map(
+    '<div class="tools">' + NAV.filter(([k]) => !(S.site.hideNav || []).includes(k)).map(
         ([k, l]) => `<a class="btn sm nav${R.v === k ? ' on' : ''}" href="#${k}"${R.v === k ? ' aria-current="page"' : ''}>${esc(L(l))}</a>`
     ).join('')
 );
