@@ -4786,6 +4786,8 @@ function card(type, o, who) {
         'auto;aspect-ratio:16/9') : '';
     if (type === 'gallery')
         media = nwImg(x, `<img ${IM(x.img)} alt="${esc(title)}" data-zoom data-group="lib" data-href="#c-${o.c.id}-${o.t.id}" data-cap="${esc(title || o.c.name)}" loading="lazy" decoding="async" style="width:100%;height:auto;display:block">`);
+    if (type === 'bgm' && yt(x.url))
+        media = `<img src="https://i.ytimg.com/vi/${yt(x.url)}/hqdefault.jpg" alt="" loading="lazy" decoding="async" style="width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block;cursor:pointer">`;
     if (type === 'bgm' && !title)
         title = 'BGM';
     const tl = type === 'video' && x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(title)}</a>` : esc(title);
@@ -4825,7 +4827,7 @@ function libRow(type, o) {
     sub = metaLinks(type, o, 1);
     let th = '',
     link = '';
-    const id = type === 'video' && yt(x.url);
+    const id = (type === 'video' || type === 'bgm') && yt(x.url);
     if (type === 'gallery')
         th = x.rate ? `<div class="ph"><span>${esc(first(o.c.name))}</span></div>` : `<img ${IM(x.img)} alt="${esc(title)}" data-zoom data-group="lib" data-href="#c-${o.c.id}-${o.t.id}" data-cap="${esc(title || o.c.name)}" loading="lazy" decoding="async">`;
     else
