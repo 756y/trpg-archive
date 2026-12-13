@@ -64,6 +64,34 @@
             }
         )
     }
+    // 修補公式拼出來的 JSON：字串裡直接換行／Tab，或空白格造成的 "value":, 。只在原文解析失敗時使用。
+    function repairJSON(text) {
+        let out = '',
+        inString = false;
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            if (inString) {
+                if (ch === '\\') {
+                    out += ch + (text[++i] || '');
+                    continue
+                }
+                if (ch === '"')
+                    inString = false;
+                if (ch < ' ') {
+                    out += JSON.stringify(ch).slice(1, -1);
+                    continue
+                }
+                out += ch;
+                continue
+            }
+            if (ch === '"')
+                inString = true;
+            out += ch;
+            if (ch === ':' && /^\s*[,}\]]/.test(text.slice(i + 1)))
+                out += /"(value|max)"\s*:$/.test(out) ? '0' : 'null'
+        }
+        return out
+    }
     function parseJsonCandidate(v) {
         if (v == null)
             return null;
@@ -82,6 +110,18 @@
         for (let x of tries) {
             try {
                 let o = JSON.parse(x);
+                if (typeof o === 'string')
+                    o = JSON.parse(o);
+                if (o && typeof o === 'object')
+                    return o
+            } catch (e) {}
+        }
+        // 原文都解析失敗時，才用修補後的版本再試一次（壞掉的 JSON 也能讀到完整 commands 技能列表）。
+        for (let x of tries) {
+            if (!x.includes('{'))
+                continue;
+            try {
+                let o = JSON.parse(repairJSON(x));
                 if (typeof o === 'string')
                     o = JSON.parse(o);
                 if (o && typeof o === 'object')
@@ -187,8 +227,6 @@
                     if (val !== undefined && val !== null)
                         combined += String(val);
                     consider(parseJsonCandidate(combined));
-                    const repaired = combined.replace(/("initiative"\s*:\s*),(?=\s*")/g, '$1null,');
-                    consider(parseJsonCandidate(repaired));
                 }
             }
         }
@@ -1298,6 +1336,34 @@
             }
         return out;
     }
+    // Google 會依「整欄多數的類型」判斷格子，少數類型（例如數字欄裡的文字片段）會被丟掉，
+    // 造成 JSON 缺字、commands 的 [技能列表] 不見。只讀 JSON 那一列（一欄只有一格）就不會被丟。
+    // 做法同 googleSheets.js 的 completeCharacter。
+    async function rereadJsonRow(info) {
+        const cellStr = cell => String(cell ? (cell.v ?? cell.f ?? '') : '').trim();
+        for (const whole of buildRangeUrls(info, 'A1:ZZ400')) {
+            let rows;
+            try {
+                rows = (await querySheetJsonp(whole)).table.rows || []
+            } catch (e) {
+                continue
+            }
+            let idx = rows.findIndex(r => (r?.c || []).some(c => /^\{[\s\S]*"kind"/.test(cellStr(c))));
+            if (idx < 0)
+                idx = rows.findIndex(r => (r?.c || []).some(c => /"(?:commands|initiative)"\s*:/.test(cellStr(c))));
+            if (idx < 0)
+                continue;
+            for (const one of buildRangeUrls(info, 'A' + (idx + 1) + ':ZZ' + (idx + 1))) {
+                try {
+                    const found = findFullJson(await querySheetJsonp(one));
+                    if (found)
+                        return found
+                } catch (e) {}
+            }
+            return null
+        }
+        return null
+    }
     async function read(url) {
         const info = spreadsheetInfo(url);
         if (!info)
@@ -1347,6 +1413,23 @@
                 }
             }
         }
+        // JSON 缺字（沒有 [技能列表]、名字或行動值空白）時，改用「只讀 JSON 那一列」的結果。
+        const rawBefore = raw;
+        try {
+            const d0 = raw ? unwrapRaw(raw) : null;
+            const needReread = !raw || !hasExplicitSkillCommandSections(raw) || !String(d0?.name ?? '').trim();
+            if (needReread) {
+                const rowRaw = await rereadJsonRow(info);
+                if (rowRaw && (!raw || candidateScore(rowRaw) > candidateScore(raw)))
+                    raw = rowRaw
+            }
+        } catch (e) {}
+        console.info('[SheetReader] JSON 來源', {
+            foundJson: !!raw,
+            rereadRow: !!raw && raw !== rawBefore,
+            explicitSkillList: raw ? hasExplicitSkillCommandSections(raw) : false,
+            commandsLength: raw ? String(unwrapRaw(raw)?.commands || '').length : 0
+        });
         let imported;
         // 優先使用這份 COC 7 版人物卡的欄位索引（AM:AO），避免把試算表中的 JSON 片段誤認為完整 JSON。
         imported = usedResponse ? mapCocSheetCharacter(url, usedResponse) : null;
