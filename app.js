@@ -1408,7 +1408,7 @@ function vChar(c, tabId, item) {
         t ? t.id : '',
         EDIT ? c.id : '',
         E(
-            `<button class="btn sm tadd" data-act="tabMgr" data-id="${c.id}" title="新增、刪除、排序分類">${ic('plus')}分類</button>`
+            `<button class="ib sm tadd" data-act="tabMgr" data-id="${c.id}" title="新增、刪除、排序分類" aria-label="新增、刪除、排序分類">${ic('plus')}</button>`
         )
     )}
  <section class="band">${t ? tabBody(c, t, item) : empty(

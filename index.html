@@ -518,7 +518,7 @@ main {
             color: var(--mut);
             text-decoration: none;
             font-weight: 500;
-            font-size: 15px;
+            font-size: 14px;
             border-bottom: 2px solid transparent;
         }
         .tabs a:hover {
@@ -528,7 +528,7 @@ main {
             color: var(--ink);
             border-color: var(--ac);
         }
-        .tabs a span {
+        .tabs a span:not([data-lbl]) {
             font-size: 12px;
             margin-left: 5px;
             color: var(--mut);
@@ -3326,7 +3326,7 @@ main {
                 min-width: 0;
                 min-height: 40px;
                 padding: 0 2px;
-                font-size: 12px;
+                font-size: 14px;
                 white-space: nowrap;
             }
             .top [data-act=toggleEdit], .top [data-act=sync], .top .tools>.ib {
@@ -3336,6 +3336,18 @@ main {
                 padding: 0;
             }
             .top [data-act=toggleEdit] span, .top [data-act=sync] span {
+                display: none;
+            }
+            .top [data-act=sync] {
+                display: none;
+            }
+            .top [data-act=sync].pri, .top [data-act=sync].busy {
+                display: inline-flex;
+                order: -1;
+                width: 24px;
+                padding: 0;
+            }
+            .top:has([data-act=sync].pri, [data-act=sync].busy) .brand {
                 display: none;
             }
             .tabs {
@@ -3628,7 +3640,7 @@ main {
 
 /* 窄螢幕（320px 左右）：導覽字再小一點 */
 @media(max-width:359px) {
-    .top .tools>a.nav { font-size: 11px; }
+    .top .tools>a.nav { font-size: 12px; }
 }
 /* 往下捲收起頂列，往上捲再出現；分類 tabs 會頂到最上面（手機、電腦都適用） */
 .top { transition: transform .22s ease; }
@@ -3644,7 +3656,26 @@ main {
 }
 .top .tools>[data-act=sync]:hover, .top .tools>[data-act=toggleEdit]:hover { background: var(--soft); }
 .top .tools>[data-act=sync].pri { color: var(--ac); }
+.top .tools>[data-act=sync].busy { color: var(--mut); }
 .top .tools>[data-act=sync].danger { color: #b3261e; }
+@media(min-width:641px) {
+    .top .tools>a.nav { font-size: 14px; }
+}
+/* 角色頁分頁列：上下高度跟頂部導覽列一樣（電腦 60px、手機 var(--th)） */
+.tabs {
+    box-sizing: border-box;
+    height: 60px;
+    align-items: stretch;
+}
+.tabs a {
+    display: flex;
+    align-items: center;
+    padding-top: 2px;
+    padding-bottom: 0;
+}
+@media(max-width:640px) {
+    .tabs { height: var(--th); }
+}
 </style>
 </head>
 <body>
