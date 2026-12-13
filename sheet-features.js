@@ -215,10 +215,12 @@
         const rest = scnsOf(c).filter(w => !list.some(r => r.w === w.id)),
         tag = (id, n) => W(id) ? `<a class="chip" style="padding-left:12px" href="#w-${id}">${esc(W(id).name)}</a>` : esc(n);
         return `<div class="long"><div><h3>經歷過的劇本</h3>${list.map(
-            r => `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px"><span>${esc(r.date)}</span><b>${tag(r.w,
-            r.name)}</b>${r.kp ? `<span>KP：${esc(r.kp)}</span>` : ''}${E(
-                `<span style="margin-left:auto"><button class="ib sm" data-rec="${c.id}/${r.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-rdel="${c.id}/${r.id}" aria-label="刪除">${ic('trash')}</button></span>`
-            )}</div>${r.reward ? `<div style="margin-top:4px;white-space:pre-wrap"><span style="color:var(--mut)">獎勵：</span>${esc(r.reward)}</div>` : ''}${r.desc ? `<div style="margin-top:4px;white-space:pre-wrap"><span style="color:var(--mut)">描述：</span>${esc(r.desc)}</div>` : ''}</div>`
+            r => {
+                const row = (k, v) => `<div style="display:grid;grid-template-columns:3em minmax(0,1fr);gap:10px;margin-top:4px"><span style="color:var(--mut)">${k}</span><div style="white-space:pre-wrap;min-width:0">${esc(v)}</div></div>`;
+                return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px"><span>${esc(r.date)}</span><b>${tag(r.w, r.name)}</b>${r.kp ? `<span>KP：${esc(r.kp)}</span>` : ''}${E(
+                    `<span style="margin-left:auto"><button class="ib sm" data-rec="${c.id}/${r.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-rdel="${c.id}/${r.id}" aria-label="刪除">${ic('trash')}</button></span>`
+                )}</div>${r.reward ? row('獎勵', r.reward) : ''}${r.desc ? row('描述', r.desc) : ''}</div>`
+            }
         ).join('')}${rest.length ? `<div class="chips">${rest.map(w => tag(w.id)).join('')}</div>` : ''}${!list.length && !rest.length ? '<p class="note">還沒有紀錄</p>' : ''}${E(
             `<div class="row" style="margin-top:12px"><button class="btn sm pri" data-rec="${c.id}">${ic('plus')}新增紀錄</button><button class="btn sm" data-mod="${c.id}">選擇劇本標籤</button></div>`
         )}</div></div>`
