@@ -5245,10 +5245,15 @@ async function ytInfo(url) {
     return info
 }
 const ytTitle = async url => (await ytInfo(url)).title;
+/* 日期統一成 2026-05-20；看不懂的寫法（例如只有年月）維持原樣 */
+const dateNorm = v => {
+    v = String(v || '').trim();
+    const m = /^(\d{4})\s*\D\s*(\d{1,2})\s*\D\s*(\d{1,2})\s*(?:日|号|號)?(?:[\sT].*)?$/.exec(v);
+    return m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31 ? m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0') : v
+};
 function addMedia(t, done) {
     const names = new Map(); // 網址 → 標題
-    const dates = new Map(); // 網址 → YouTube 上傳日期
-    let dateTouched = false;
+    const dates = new Map(); // 網址 → 日期（YouTube 連結會自動帶入各自的上傳日期，也可以自己改）
     const el = modal(
         {
             title: '新增' + TYPES[t.type].name,
@@ -5259,13 +5264,17 @@ function addMedia(t, done) {
                 '標題（一行對應一個連結）',
                 '<textarea name="titles" rows="5" wrap="off"></textarea>',
                 '<span data-st>貼上 YouTube 連結會自動帶入標題，也可以自己改</span>'
-            ) + fld('日期',
-            inp('date', '', '例如：2026-05-20（選填，YouTube 連結會自動帶入上傳日期）')) + fld('劇本／活動',
+            ) + fld(
+                '日期（一行對應一個連結）',
+                '<textarea name="dates" rows="5" wrap="off" placeholder="例如：2026-05-20（選填）"></textarea>',
+                'YouTube 連結會各自帶入上傳日期；只有一行日期、卻有很多連結時，會套用到全部'
+            ) + fld('劇本／活動',
             scnSel()),
             onOk: f => {
                 const v = vals(f),
                 u = urls(),
-                lines = v.titles.split('\n');
+                lines = v.titles.split('\n'),
+                dl = v.dates.split('\n');
                 if (!need(u.length, '請貼上 http 開頭的連結'))
                     return false;
                 if (t.type === 'bgm' && !need(u.every((_, i) => (lines[i] || '').trim()), 'BGM 每個連結都要填標題'))
@@ -5277,7 +5286,7 @@ function addMedia(t, done) {
                             url,
                             title: (lines[i] || '').trim() || TYPES[t.type].name + (u.length > 1 ? ' ' + (i + 1) : ''),
                             scn: v.scn,
-                            date: (v.date || '').trim() || dates.get(url) || ''
+                            date: dateNorm((dl.length === 1 && u.length > 1 ? dl[0] : dl[i] || '').trim())
                         }
                     )
                 );
@@ -5285,15 +5294,17 @@ function addMedia(t, done) {
             }
         }
     );
-    const form = el.querySelector('form'), box = form.elements.urls, out = form.elements.titles, st = form.querySelector('[data-st]'), ok = form.querySelector('footer .pri');
+    const form = el.querySelector('form'), box = form.elements.urls, out = form.elements.titles, dout = form.elements.dates, st = form.querySelector('[data-st]'), ok = form.querySelector('footer .pri');
     const urls = () => box.value.split(/\s+/).map(safeUrl).filter(Boolean);
     const fill = () => {
         const u = urls();
-        out.value = u.map(x => names.get(x) || '').join('\n')
+        out.value = u.map(x => names.get(x) || '').join('\n');
+        dout.value = u.map(x => dates.get(x) || '').join('\n')
     };
     let seq = 0, timer;
-    form.elements.date.addEventListener('input', () => {
-        dateTouched = true
+    dout.addEventListener('input', () => {
+        const lines = dout.value.split('\n');
+        urls().forEach((u, i) => dates.set(u, lines[i] || ''))
     });
     out.addEventListener(
         'input',
@@ -5310,7 +5321,7 @@ function addMedia(t, done) {
             fill();
             const todo = [...new Set(urls())].filter(u => isYt(u) && !names.get(u));
             ok.disabled = !!todo.length;
-            out.readOnly = !!todo.length;
+            out.readOnly = dout.readOnly = !!todo.length;
             if (!todo.length)
                 return;
             st.textContent = '讀取標題與日期中…';
@@ -5323,17 +5334,14 @@ function addMedia(t, done) {
                     todo.forEach((u, i) => {
                         if (got[i])
                             names.set(u, got[i]);
-                        if (infos[i].date)
+                        if (infos[i].date && !dates.get(u))
                             dates.set(u, infos[i].date)
                     });
-                    const all = urls();
-                    if (all.length === 1 && !dateTouched && dates.get(all[0]))
-                        form.elements.date.value = dates.get(all[0]);
                     fill();
                     ok.disabled = false;
-                    out.readOnly = false;
+                    out.readOnly = dout.readOnly = false;
                     const bad = got.filter(x => !x).length;
-                    st.textContent = bad ? `有 ${bad} 個連結抓不到標題，可以自己填` : (dates.size ? '標題與上傳日期已帶入，可以自己修改' : '標題已帶入，可以自己修改' + (ytErr ? '（日期沒抓到：' + ytErr + '）' : ''))
+                    st.textContent = bad ? `有 ${bad} 個連結抓不到標題，可以自己填` : ([...dates.values()].some(Boolean) ? '標題與上傳日期已帶入，可以自己修改' : '標題已帶入，可以自己修改' + (ytErr ? '（日期沒抓到：' + ytErr + '）' : ''))
                 },
                 300
             )
