@@ -199,6 +199,9 @@
         if (hit)
             save()
     }
+    const rcss = document.createElement('style');
+    rcss.textContent = '.rtl{list-style:none;margin:0;padding:0}.rtl>li{position:relative;padding:0 0 28px 28px}.rtl>li::after{content:"";position:absolute;left:5px;top:12px;bottom:-12px;border-left:1px solid var(--line)}.rtl>li:last-child{padding-bottom:6px}.rtl>li:last-child::after{display:none}.rtl .dot{position:absolute;left:0;top:8px;width:11px;height:11px;border-radius:50%;background:var(--bg);border:2px solid var(--ac);z-index:1}';
+    document.head.appendChild(rcss);
     function records(c) {
         let fixed = 0;
         (c.records || []).forEach(r => {
@@ -214,14 +217,16 @@
         b) => String(a.date).localeCompare(String(b.date)));
         const rest = scnsOf(c).filter(w => !list.some(r => r.w === w.id)),
         tag = (id, n) => W(id) ? `<a class="chip" style="padding-left:12px" href="#w-${id}">${esc(W(id).name)}</a>` : esc(n);
-        return `<div class="long"><div><h3>經歷過的劇本</h3>${list.map(
+        return `<div class="long"><div><h3>經歷過的劇本</h3>${list.length ? `<ol class="rtl">${list.map(
             r => {
-                const row = (k, v) => `<div style="display:grid;grid-template-columns:3em minmax(0,1fr);gap:10px;margin-top:4px"><span style="color:var(--mut)">${k}</span><div style="white-space:pre-wrap;min-width:0">${esc(v)}</div></div>`;
-                return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px"><span>${esc(r.date)}</span><b>${tag(r.w, r.name)}</b>${r.kp ? `<span>KP：${esc(r.kp)}</span>` : ''}${E(
-                    `<span style="margin-left:auto"><button class="ib sm" data-rec="${c.id}/${r.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-rdel="${c.id}/${r.id}" aria-label="刪除">${ic('trash')}</button></span>`
-                )}</div>${r.reward ? row('獎勵', r.reward) : ''}${r.desc ? row('描述', r.desc) : ''}</div>`
+                const row = (k, v) => `<div style="display:grid;grid-template-columns:3em minmax(0,1fr);gap:10px;margin-top:4px"><span style="color:var(--mut)">${k}</span><div style="white-space:pre-wrap;min-width:0">${esc(v)}</div></div>`,
+                title = W(r.w) ? `<a href="#w-${r.w}" style="color:inherit;text-decoration:none">${esc(W(r.w).name)}</a>` : esc(r.name),
+                sub = [r.date, r.kp ? 'KP：' + r.kp : ''].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');
+                return `<li><span class="dot"></span><div class="eh"><h3 style="margin:0 0 2px;font:600 17px/1.45 var(--sans)">${title}</h3>${E(
+                    `<span style="flex:none"><button class="ib sm" data-rec="${c.id}/${r.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-rdel="${c.id}/${r.id}" aria-label="刪除">${ic('trash')}</button></span>`
+                )}</div>${sub ? `<div style="display:flex;flex-wrap:wrap;gap:0 16px;color:var(--mut);font-size:14px;margin-bottom:6px">${sub}</div>` : ''}${r.reward ? row('獎勵', r.reward) : ''}${r.desc ? row('描述', r.desc) : ''}</li>`
             }
-        ).join('')}${rest.length ? `<div class="chips">${rest.map(w => tag(w.id)).join('')}</div>` : ''}${!list.length && !rest.length ? '<p class="note">還沒有紀錄</p>' : ''}${E(
+        ).join('')}</ol>` : ''}${rest.length ? `<div class="chips">${rest.map(w => tag(w.id)).join('')}</div>` : ''}${!list.length && !rest.length ? '<p class="note">還沒有紀錄</p>' : ''}${E(
             `<div class="row" style="margin-top:12px"><button class="btn sm pri" data-rec="${c.id}">${ic('plus')}新增紀錄</button><button class="btn sm" data-mod="${c.id}">選擇劇本標籤</button></div>`
         )}</div></div>`
     }
