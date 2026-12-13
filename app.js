@@ -1871,14 +1871,15 @@ function Graph(host, g, o) {
     /* 預覽人很多時圓點縮小；畫布裡縮小到看不清時先隱藏文字，放大才顯示 */
     const av = S.site.graphAvatar !== false,
     base = () => av ? (!free && dense ? 10 : (host.clientWidth < 520 ? 18 : 22)) : 6,
-    rad = () => base() * Math.max(.5, Math.min(1, T.k));
+    rad = () => base() * Math.max(.5, Math.min(2.6, T.k));
     const P = id => ({
         x: st[id].x * T.k + T.tx,
         y: st[id].y * T.k + T.ty
     });
     const paint = () => {
         const r = rad(),
-        showEl = T.k >= 1 || (edges.length <= (center ? 24 : 14) && T.k >= .55),
+        showEl = !dense || T.k >= .5,
+        fz = Math.max(1, Math.min(1.8, T.k)),
         showNl = nodes.length <= 36 || T.k >= (dense ? .6 : .45);
         let s = `<defs><marker id="ar-${dom}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="ah"/></marker><clipPath id="cp-${dom}"><circle r="${r}"/></clipPath></defs><g class="vw">`, lb = '';
         edges.forEach(
@@ -1904,7 +1905,7 @@ function Graph(host, g, o) {
                 if (e.label && showEl) {
                     const mx = .25 * sx + .5 * cx + .25 * ex,
                     my = .25 * sy + .5 * cy + .25 * ey;
-                    lb += `<text class="el" x="${mx.toFixed(1)}" y="${(my + 4).toFixed(1)}">${esc(e.label)}</text>`
+                    lb += `<text class="el" x="${mx.toFixed(1)}" y="${(my + 4).toFixed(1)}" style="font-size:${(11 * fz).toFixed(1)}px">${esc(e.label)}</text>`
                 }
             }
         );
@@ -1913,7 +1914,7 @@ function Graph(host, g, o) {
                 const p = P(n.id),
                 ctr = n.id === center;
                 const body = av ? `<circle class="nb" r="${r.toFixed(1)}"/>${n.avatar ? `<image href="${esc(U(n.avatar))}" x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#cp-${dom})"/>` : `<text class="ni" y="${(r * .33).toFixed(1)}" style="font-size:${(r * .9).toFixed(0)}px">${esc(first(n.name))}</text>`}` : `<circle r="18" fill="transparent"/><circle class="gd" r="${(ctr ? r * 1.7 : r).toFixed(1)}"/>`;
-                return `<g class="nd${ctr ? ' ctr' : ''}" data-n="${n.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" tabindex="0" role="link" aria-label="${esc(n.name)}">${body}${showNl ? `<text class="nl" y="${(r + (av ? 15 : ctr ? 22 : 17)).toFixed(1)}">${esc(n.name)}</text>` : ''}</g>`
+                return `<g class="nd${ctr ? ' ctr' : ''}" data-n="${n.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" tabindex="0" role="link" aria-label="${esc(n.name)}">${body}${showNl ? `<text class="nl" y="${(r + (av ? 15 * fz : ctr ? 22 : 17)).toFixed(1)}" style="font-size:${(12 * fz).toFixed(1)}px">${esc(n.name)}</text>` : ''}</g>`
             }
         ).join('') + '</g>';
         svg.innerHTML = s
