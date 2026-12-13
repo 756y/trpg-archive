@@ -357,29 +357,35 @@ const DEF_L = {
     relIn: '對方 → {name}',
     paroChars: '這個分支的角色',
     paroKids: '再延伸出去的分支',
-    footer: ''
+    footer: '',
+    chars: '角色',
+    scnPage: '劇本／團',
+    navLibrary: '作品集',
+    wCast: '參加角色',
+    wGraphAll: '全部關係圖',
+    wMedia: '收藏'
 };
 const L_DESC = [
-    ['worlds', '首頁的「劇本」標題'],
-    ['worldCount', '首頁統計：劇本'],
+    ['worlds', '首頁的「劇本」標題、頂列「劇本」'],
+    
     ['charCount', '首頁統計：角色'],
     ['allWorlds', '回到首頁的連結'],
     ['wChars', '劇本分頁：角色'],
+    ['wCast', '劇本分頁：角色區標題（參加角色）'],
+    ['wMedia', '劇本分頁：收藏'],
+    ['chars', '首頁、頂列、角色頁的「角色」標題'],
+    
+    ['navLibrary', '頂列與頁面標題：作品集'],
+    ['wGraphAll', '全部關係圖標題'],
     ['wAbout', '劇本分頁：世界設定'],
     ['wTimeline', '劇本分頁：時間線'],
-    ['wGraph', '劇本分頁：關係圖'],
-    ['wParo', '劇本分頁：Paro 分支'],
-    ['graphNote', '關係圖說明文字'],
-    ['paroNote', 'Paro 分支說明文字'],
-    ['main', 'Paro 樹的根'],
+    ['wGraph', '關係圖：頂列、劇本分頁、頁面標題'],
     ['refs', '介紹裡的設定圖標題'],
     ['relOut', '關係：角色看對方（{name} 會換成角色名）'],
     ['relIn', '關係：對方看角色'],
-    ['paroChars', '分支頁：角色區標題'],
-    ['paroKids', '分支頁：子分支區標題'],
     ['footer', '頁尾文字（留空顯示 © 年份 網站名稱）']
 ];
-const L = k => S.labels[k] ?? DEF_L[k] ?? '';
+const L = k => k === 'scnPage' ? L('worlds') : k === 'worldCount' ? '個' + L('worlds') : S.labels[k] ?? DEF_L[k] ?? '';
 const TYPES = {
     intro: {
         name: '介紹',
@@ -802,14 +808,14 @@ function vHome() {
     const ws = S.worlds;
     return `<section class="hero"><h1>${ed('site:title', S.site.title)}</h1>${S.site.subtitle || EDIT ? `<p>${ed('site:subtitle',
     S.site.subtitle)}</p>` : ''}<div class="stat"><div class="jmp" data-act="jump" data-to="home-worlds" role="link" tabindex="0"><b>${ws.length}</b>${ed('label:worldCount', L('worldCount'))}</div><div class="jmp" data-act="jump" data-to="home-chars" role="link" tabindex="0"><b>${S.chars.length}</b>${ed('label:charCount', L('charCount'))}</div></div>${S.sample && EDIT ? '<p class="smp">目前是範例內容。虛線框起來的文字都可以直接點開修改；卡片右上角的把手可以拖曳排序。</p>' : ''}</section><hr class="hr">
- <section class="band" id="home-chars"><div class="sec-h"><h2>角色</h2><div class="row">${layBar('chars')}${E(`<button class="btn sm pri" data-act="addChar">${ic('plus')}新增角色</button>`)}${CSORT.bar()}</div></div>${S.chars.length ? charList(S.chars) : empty('還沒有角色。')}</section>
+ <section class="band" id="home-chars"><div class="sec-h"><h2>${ed('label:chars', L('chars'))}</h2><div class="row">${layBar('chars')}${E(`<button class="btn sm pri" data-act="addChar">${ic('plus')}新增角色</button>`)}${CSORT.bar()}</div></div>${S.chars.length ? charList(S.chars) : empty('還沒有角色。')}</section>
  <section class="band" id="home-worlds"><div class="sec-h"><h2>${ed('label:worlds', L('worlds'))}</h2><div class="row">${layBar('worlds')}${E(`<button class="btn sm pri" data-act="addWorld">${ic('plus')}新增劇本</button>`)}</div></div>
  ${ws.length ? worldList(ws) : empty('還沒有劇本。', EDIT ? `<button class="btn pri" data-act="addWorld">${ic('plus')}建立第一個劇本</button>` : '')}</section>`
 }
 function vChars() {
     const list = SEARCH.findChars(),
     on = SEARCH.active('characters');
-    return `<section class="band"><div class="sec-h"><h2>角色</h2>${S.chars.length ? SEARCH.box('characters') : ''}<div class="row">${layBar('chars')}${E(`<button class="btn sm pri" data-act="addChar">${ic('plus')}新增角色</button>`)}${CSORT.bar()}</div></div><div class="sres">${on ? `<p class="sinfo" role="status">找到 ${list.length} 位角色</p>` : ''}${list.length ? charList(list) : on ? empty('沒有符合的角色。') : empty('還沒有角色。', EDIT ? `<button class="btn pri" data-act="addChar">${ic('plus')}新增角色</button>` : '')}</div></section>`
+    return `<section class="band"><div class="sec-h"><h2>${ed('label:chars', L('chars'))}</h2>${S.chars.length ? SEARCH.box('characters') : ''}<div class="row">${layBar('chars')}${E(`<button class="btn sm pri" data-act="addChar">${ic('plus')}新增角色</button>`)}${CSORT.bar()}</div></div><div class="sres">${on ? `<p class="sinfo" role="status">找到 ${list.length} 位角色</p>` : ''}${list.length ? charList(list) : on ? empty('沒有符合的角色。') : empty('還沒有角色。', EDIT ? `<button class="btn pri" data-act="addChar">${ic('plus')}新增角色</button>` : '')}</div></section>`
 }
 function wcard(w) {
     return CARD.wcard(w)
@@ -844,7 +850,7 @@ function vWorld(w, tab) {
         {
             k: 'media',
             key: 'label:wMedia',
-            l: '收藏'
+            l: L('wMedia')
         }
     ];
     const body = tab === 'about' ? wAbout(w) : tab === 'timeline' ? timeline(w, null) : tab === 'graph' ? wGraph(w, cs) : tab === 'media' ? wMedia(w) : wChars(w, cs);
@@ -854,7 +860,7 @@ function vWorld(w, tab) {
  ${tabsBar('w-' + w.id, tabs, tab)}<section class="band">${body}</section>`
 }
 function wChars(w, cs) {
-    return `<div class="sec-h"><h2>參加角色</h2><div class="row">${layBar('chars')}${E(
+    return `<div class="sec-h"><h2>${ed('label:wCast', L('wCast'))}</h2><div class="row">${layBar('chars')}${E(
         `<button class="btn" data-t="cast" data-k="${w.id}">選擇現有角色</button><button class="btn pri" data-act="addChar" data-w="${w.id}">${ic('plus')}新增角色</button>`
     )}</div></div>
  ${cs.length ? charList(cs, true) : empty(
@@ -932,7 +938,7 @@ function wGraph(w, cs) {
     const all = w.id === 'all';
     if (cs.length)
         GR.push(graphData(w, cs));
-    return `<div class="sec-h"><h2>${all ? '全部關係圖' : '關係圖'}</h2>${E(`<button class="btn pri" data-t="link" data-k="${w.id}">${ic('plus')}牽線</button>`)}</div>${cs.length ? `<div class="fig" data-graph="w${w.id}" data-title="${esc(all ? '全部關係圖' : w.name + '・關係圖')}"><svg role="img" aria-label="角色關係圖"></svg></div>` : empty('先加入角色，才能畫出關係圖。')}`
+    return `<div class="sec-h"><h2>${all ? ed('label:wGraphAll', L('wGraphAll')) : ed('label:wGraph', L('wGraph'))}</h2>${E(`<button class="btn pri" data-t="link" data-k="${w.id}">${ic('plus')}牽線</button>`)}</div>${cs.length ? `<div class="fig" data-graph="w${w.id}" data-title="${esc(all ? '全部關係圖' : w.name + '・關係圖')}"><svg role="img" aria-label="角色關係圖"></svg></div>` : empty('先加入角色，才能畫出關係圖。')}`
 }
 /* 頂列「關係圖」：直接就是無邊界畫布，可以切換看哪個劇本 */
 let gScn = 'all';
@@ -953,7 +959,7 @@ function vGraphPage() {
         }
         GR.push(g)
     }
-    return `<section class="gpage"><div class="gtop"><h2>關係圖</h2>${cs.length ? SEARCH.box('graph') : ''}<div class="row">${sel}${E(`<button class="btn pri sm" data-t="link" data-k="${gScn}">${ic('plus')}牽線</button>`)}</div></div><div class="sres gres">${on ? `<p class="sinfo" role="status" style="margin:0;padding:0 max(4vw,14px) 8px">顯示 ${shown.length} 位角色</p>` : ''}${shown.length ? `<div class="fig free" data-graph="w${w.id}${on ? '-q' : ''}"><svg role="img" aria-label="角色關係圖"></svg>${gctl()}</div>` : empty(on ? '沒有符合的角色。' : '先加入角色，才能畫出關係圖。')}</div></section>`
+    return `<section class="gpage"><div class="gtop"><h2>${ed('label:wGraph', L('wGraph'))}</h2>${cs.length ? SEARCH.box('graph') : ''}<div class="row">${sel}${E(`<button class="btn pri sm" data-t="link" data-k="${gScn}">${ic('plus')}牽線</button>`)}</div></div><div class="sres gres">${on ? `<p class="sinfo" role="status" style="margin:0;padding:0 max(4vw,14px) 8px">顯示 ${shown.length} 位角色</p>` : ''}${shown.length ? `<div class="fig free" data-graph="w${w.id}${on ? '-q' : ''}"><svg role="img" aria-label="角色關係圖"></svg>${gctl()}</div>` : empty(on ? '沒有符合的角色。' : '先加入角色，才能畫出關係圖。')}</div></section>`
 }
 document.addEventListener(
     'change',
@@ -1393,7 +1399,7 @@ function cIntro(c, t) {
     let h = '';
     if (EDIT) {
         h = `<div class="sec-h">${H(c, t)}<div class="row">${S.templates.length ? `<select data-ch="applyTpl" data-id="${c.id}" aria-label="套用模板" style="width:auto"><option value="">套用模板…</option>${S.templates.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select>` : ''}<button class="btn pri" data-act="addFld" data-id="${c.id}">${ic('plus')}新增欄位</button></div></div>
- <p class="note">拖曳左側把手排序；右側段落圖示切換「長文」。套用模板只會補上缺少的欄位；空白欄位訪客看不到。</p>
+ <p class="note">拖曳左側把手排序；右側段落圖示切換「長文」。套用模板會把欄位換成整套模板（名稱相同的保留內容）；空白欄位訪客看不到。</p>
  ${c.fields.length ? `<div data-sort="Fld" data-p="${c.id}">${c.fields.map(
             f => `<div class="erow" data-sid="${f.id}">${grip()}<input class="k" value="${esc(f.label)}" data-in="fl" data-c="${c.id}" data-i="${f.id}" aria-label="欄位名稱"><div class="v">${f.long ? `<textarea rows="4" data-md data-in="fv" data-c="${c.id}" data-i="${f.id}" aria-label="${esc(f.label)}">${esc(f.value)}</textarea>` : `<input value="${esc(f.value)}" data-in="fv" data-c="${c.id}" data-i="${f.id}" aria-label="${esc(f.label)}">`}</div><span class="ctl"><button class="ib sm ${f.long ? 'on' : ''}" data-act="longFld" data-p="${c.id}" data-id="${f.id}" title="切換長文" aria-label="切換長文">${ic('para')}</button><button class="ib sm" data-act="delFld" data-p="${c.id}" data-id="${f.id}" aria-label="刪除">${ic('trash')}</button></span></div>`
         ).join('')}</div>` : empty('還沒有欄位。從模板套用，或自己新增。')}`
@@ -1621,58 +1627,20 @@ function cText(c, t) {
     return `<div class="sec-h">${H(c, t)}</div>${EDIT ? `<textarea rows="16" data-md data-in="tabbody" data-c="${c.id}" data-t="${t.id}" placeholder="自由撰寫。可用上方按鈕加入粗體、斜體、引言等格式。">${esc(t.body)}</textarea>` : (t.body ? `<div class="prose lead" style="max-width:72ch">${fmtA(t.body)}</div>` : empty('尚未撰寫內容。'))}`
 }
 function cRel(c, t) {
-    const out = c.relations.map(r => ({
-        r,
-        o: C(r.to)
-    })).filter(x => x.o && x.o.id !== c.id);
-    const inc = [];
-    S.chars.forEach(
-        o => {
-            if (o.id !== c.id)
-                o.relations.forEach(r => {
-                    if (r.to === c.id)
-                        inc.push({
-                            r,
-                            o
-                        })
-                })
-        }
-    );
-    const nodes = [c];
-    [...out, ...inc].forEach(x => {
-        if (!nodes.includes(x.o))
-            nodes.push(x.o)
-    });
-    const edges = [
-        ...out.map(x => ({
-            a: c.id,
-            b: x.o.id,
-            label: x.r.label,
-            mutual: !!x.r.mutual
-        })),
-        ...inc.map(x => ({
-            a: x.o.id,
-            b: c.id,
-            label: x.r.label,
-            mutual: !!x.r.mutual
+    const list = S.chars.flatMap(
+        a => a.relations.filter(r => (a === c || r.to === c.id) && C(r.to)).map(r => ({
+            a,
+            r,
+            o: a === c ? C(r.to) : a
         }))
-    ];
-    if (nodes.length > 1)
-        GR.push({
-            key: 'c' + c.id,
-            nodes,
-            edges,
-            center: c.id
-        });
-    const wn = o => o.worldId !== c.worldId && W(o.worldId) ? `<span class="w">${esc(W(o.worldId).name)}</span>` : '';
-    const item = (x,
-    own) => `<div class="rel"${own ? ` data-sid="${x.r.id}"` : ''}><a class="ra" href="#c-${x.o.id}" aria-label="${esc(x.o.name)}">${pic(x.o.avatar, x.o.name)}</a><div><a class="nm" href="#c-${x.o.id}">${esc(x.o.name)}</a> ${wn(x.o)}<div><b>${esc(x.r.label)}</b>${x.r.mutual ? ' <span class="w">雙向</span>' : ''}</div>${x.r.note ? `<p>${esc(x.r.note)}</p>` : ''}</div>${own ? E(ctl('Rel', c.id, x.r.id)) : ''}</div>`;
-    return `<div class="sec-h">${H(c, t)}${E(`<button class="btn pri" data-act="addRel" data-id="${c.id}">${ic('plus')}新增關係</button>`)}</div>
- ${nodes.length > 1 ? `<div class="fig" data-graph="c${c.id}" data-title="${esc(c.name)}的關係圖"><svg role="img" aria-label="${esc(c.name)}的關係圖"></svg></div>` : ''}
- ${out.length || inc.length ? `<div class="rels">${out.length ? `<div><h3>${esc(L('relOut').replace('{name}', c.name))}</h3><div data-sort="Rel" data-p="${c.id}">${out.map(x => item(x, true)).join('')}</div></div>` : ''}${inc.length ? `<div><h3>${esc(L('relIn').replace('{name}', c.name))}</h3>${inc.map(x => item(x, false)).join('')}</div>` : ''}</div>` : empty(
-        '還沒有任何關係。',
-        EDIT ? `<button class="btn pri" data-act="addRel" data-id="${c.id}">${ic('plus')}新增關係</button>` : ''
-    )}`
+    );
+    const out = list.filter(x => x.a === c),
+    inc = list.filter(x => x.a !== c);
+    const item = ({ a, r, o }) => `<div class="rel"><a class="ra" href="#c-${o.id}" aria-label="${esc(o.name)}">${pic(o.avatar, o.name)}</a><div><a class="nm" href="#c-${o.id}">${esc(o.name)}</a> <span class="w">${esc(scnName(r.scn) || '未指定劇本')}</span><div><b>${esc(r.label)}</b>${r.mutual ? ' <span class="w">雙向</span>' : ''}</div>${r.note ? `<p>${esc(r.note)}</p>` : ''}</div>${E(
+        `<span><button class="ib sm" data-t="rel" data-k="${a.id}/${r.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-t="relDel" data-k="${a.id}/${r.id}" aria-label="刪除">${ic('trash')}</button></span>`
+    ) || '<span></span>'}</div>`;
+    const group = (title, xs) => xs.length ? `<div><h3>${esc(title)}</h3>${xs.map(item).join('')}</div>` : '';
+    return `<div class="sec-h">${H(c, t)}${E(`<button class="btn pri" data-t="rel" data-k="${c.id}">${ic('plus')}新增關係</button>`)}</div>${list.length ? `<div class="rels">${group(L('relOut').replace('{name}', c.name), out)}${group(L('relIn').replace('{name}', c.name), inc)}</div>${relPreview(c, list)}` : empty('還沒有關係。')}`
 }
 function cParo(c, w, t) {
     const ps = w ? w.paros : [];
@@ -1747,13 +1715,13 @@ function vSettings() {
         '<h2>介紹模板</h2>',
         `<div><button class="btn pri" data-act="addTpl">${ic('plus')}新增模板</button></div><p class="note" style="margin:0">建立角色時可選擇模板，也能在角色的介紹分類隨時套用。勾「長文」的欄位會以段落顯示。</p>
  <div class="tpls">${S.templates.map(
-            t => fold(
+            t => `<div class="tplw" data-sid="${t.id}" >${fold(
                 'tpl-' + t.id,
                 esc(t.name) || '未命名模板',
                 `<div class="tplc"><div class="trow"><input class="tn" value="${esc(t.name)}" data-in="tpln" data-t="${t.id}" aria-label="模板名稱"><span></span><button class="ib sm" data-act="delTpl" data-id="${t.id}" aria-label="刪除模板">${ic('trash')}</button></div><div data-sort="Tf" data-p="${t.id}" style="display:grid;gap:8px">${t.fields.map(
                     f => `<div class="trow" data-sid="${f.id}" style="grid-template-columns:auto minmax(0,1fr) auto auto">${grip()}<input value="${esc(f.label)}" data-in="tfl" data-t="${t.id}" data-f="${f.id}" aria-label="欄位名稱"><label class="ck"><input type="checkbox" ${f.long ? 'checked' : ''} data-in="tflong" data-t="${t.id}" data-f="${f.id}">長文</label><button class="ib sm" data-act="delTf" data-p="${t.id}" data-id="${f.id}" aria-label="刪除">${ic('trash')}</button></div>`
                 ).join('')}</div><div><button class="btn sm" data-act="addTf" data-t="${t.id}">${ic('plus')}新增欄位</button></div></div>`
-            )
+            )}</div>`
         ).join('') || empty('還沒有模板。')}</div>`
     )}</section>
  <section><div class="sec-h" style="margin:0"><h2>${GUEST ? '訪客模式' : 'Google 雲端硬碟'}</h2></div>${drivePanel()}</section>
@@ -2459,7 +2427,7 @@ function charForm(c, wid) {
                         type,
                         name: TYPES[type].name
                     })).concat({
-                        type: 'articles',
+                        type: 'ifline',
                         name: 'IF 線'
                     });
                     const t = S.templates[0];
@@ -3783,7 +3751,7 @@ function applyTabsAll(cid) {
             nt = [];
             c.tabs.forEach(
                 t => {
-                    const m = o.tabs.find(x => !used.has(x) && x.type === t.type && x.name === t.name) || (TYPES[t.type].unique ? o.tabs.find(x => !used.has(x) && x.type === t.type) : null);
+                    const m = o.tabs.find(x => !used.has(x) && x.type === t.type && x.name === t.name) || o.tabs.find(x => !used.has(x) && x.type === t.type && !c.tabs.some(y => y.type === x.type && y.name === x.name)) || (TYPES[t.type].unique ? o.tabs.find(x => !used.has(x) && x.type === t.type) : null);
                     if (m) {
                         used.add(m);
                         m.name = t.name;
@@ -3845,24 +3813,37 @@ function applyTpl(cid, tid) {
     t = tplOf(tid);
     if (!c || !t)
         return;
-    const have = new Set(c.fields.map(f => f.label.trim()));
-    let n = 0;
-    t.fields.forEach(
-        f => {
-            if (!have.has(f.label.trim())) {
-                c.fields.push({
-                    id: uid(),
-                    label: f.label,
-                    value: '',
-                    long: !!f.long
-                });
-                n++
-            }
-        }
-    );
-    save();
-    render();
-    toast(n ? `已加入 ${n} 個欄位` : '模板的欄位都已經有了')
+    const key = f => String(f.label || '').trim();
+    const old = new Map();
+    c.fields.forEach(f => {
+        if (!old.has(key(f)))
+            old.set(key(f), f)
+    });
+    const used = new Set();
+    const next = t.fields.map(f => {
+        const o = old.get(key(f));
+        if (o)
+            used.add(o);
+        return Object.assign({}, o || {}, {
+            id: o ? o.id : uid(),
+            label: f.label,
+            value: o ? (o.value || '') : '',
+            long: !!f.long
+        })
+    });
+    const keep = c.fields.filter(f => !used.has(f) && String(f.value || '').trim());
+    const run = () => {
+        c.fields = next.concat(keep);
+        save();
+        render();
+        toast(keep.length ? `已換成「${t.name}」，${keep.length} 個有內容但模板沒有的欄位放在最後面` : `已換成「${t.name}」`)
+    };
+    confirmBox(
+        `換成「${t.name}」模板？`,
+        `欄位會換成這個模板的欄位與順序，名稱相同的欄位會保留內容。${keep.length ? `有 ${keep.length} 個欄位已經填了內容、但新模板沒有，會保留在最後面。` : ''}沒內容又不在新模板裡的欄位會移除。`,
+        run,
+        '換成這個模板'
+    )
 }
 
 /* ---------- inline edit ---------- */
@@ -3940,7 +3921,8 @@ const LIST = {
     Pv: d => C(d.p).paros,
     Fld: d => C(d.p).fields,
     Tab: d => C(d.p).tabs,
-    Tf: d => tplOf(d.p).fields
+    Tf: d => tplOf(d.p).fields,
+    Tpl: () => S.templates
 };
 const NAMES = {
     Sec: '這個設定段落',
@@ -3972,7 +3954,7 @@ let SD = null, noClick = false;
 document.addEventListener(
     'pointerdown',
     e => {
-        if (!EDIT || e.button > 0)
+        if (e.button > 0 || !(EDIT || e.target.closest('[data-sort=Tf]')))
             return;
         const box = e.target.closest('[data-sort]');
         if (!box)
@@ -4028,7 +4010,10 @@ document.addEventListener(
             if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
                 const ia = items.indexOf(SD.it),
                 ib = items.indexOf(best);
-                SD.box.insertBefore(SD.it, ia < ib ? best.nextSibling : best)
+                if (ia < ib)
+                    items.slice(ia + 1, ib + 1).forEach(x => SD.box.insertBefore(x, SD.it));
+                else
+                    items.slice(ib, ia).reverse().forEach(x => SD.box.insertBefore(x, SD.it.nextSibling))
             }
         }
     },
@@ -4056,6 +4041,13 @@ function endSort(cancel) {
     render()
 }
 document.addEventListener('pointerup', () => endSort(false));
+document.addEventListener('touchmove', e => {
+    if (SD && e.cancelable)
+        e.preventDefault()
+}, {
+    passive: false
+});
+document.head.insertAdjacentHTML('beforeend', '<style>.grip,.grip *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.grip svg{pointer-events:none}</style>');
 document.addEventListener('pointercancel', () => endSort(true));
 document.addEventListener(
     'dragstart',
@@ -4774,7 +4766,7 @@ tabBody = (c, t, i) => t.type === 'sheet' ? cSheet(c, t) : t.type === 'video' ||
 let fk = 'gallery';
 function vLib() {
     const list = SEARCH.findItems(all(fk));
-    return `<section class="band"><div class="sec-h"><h2>作品集</h2>${SEARCH.box('library')}</div><div class="sres">${SEARCH.active('library') ? `<p class="sinfo" role="status">找到 ${list.length} 筆${KIND[fk]}</p>` : ''}<div class="fchips">${Object.entries(KIND).map(([k, n]) => `<button data-t="kind" data-k="${k}" class="${k === fk ? 'on' : ''}">${n}</button>`).join('')}</div>${EDIT ? `<div class="row" style="margin:-8px 0 18px">${layBar(libK())}</div>` : ''}${!list.length ? empty('沒有符合的資料。到角色頁新增後會出現在這裡。') : lay(libK()) === 'list' ? `<div class="lrows lib" data-colgrid="${libK()}"${colsStyle(libK())}>${list.map(o => libRow(fk, o)).join('')}</div>` : `<div class="pvs lib" data-colgrid="${libK()}">${list.map((o, n) => card(fk, o, 1).replace('<div class="pv', `<div data-n="${n}" class="pv`)).join('')}</div>`}</div></section>`
+    return `<section class="band"><div class="sec-h"><h2>${ed('label:navLibrary', L('navLibrary'))}</h2>${SEARCH.box('library')}</div><div class="sres">${SEARCH.active('library') ? `<p class="sinfo" role="status">找到 ${list.length} 筆${KIND[fk]}</p>` : ''}<div class="fchips">${Object.entries(KIND).map(([k, n]) => `<button data-t="kind" data-k="${k}" class="${k === fk ? 'on' : ''}">${n}</button>`).join('')}</div>${EDIT ? `<div class="row" style="margin:-8px 0 18px">${layBar(libK())}</div>` : ''}${!list.length ? empty('沒有符合的資料。到角色頁新增後會出現在這裡。') : lay(libK()) === 'list' ? `<div class="lrows lib" data-colgrid="${libK()}"${colsStyle(libK())}>${list.map(o => libRow(fk, o)).join('')}</div>` : `<div class="pvs lib" data-colgrid="${libK()}">${list.map((o, n) => card(fk, o, 1).replace('<div class="pv', `<div data-n="${n}" class="pv`)).join('')}</div>`}</div></section>`
 }
 function libRow(type, o) {
     const x = o.x,
@@ -4806,7 +4798,7 @@ function libRow(type, o) {
 function vScn() {
     const list = SEARCH.findWorlds(),
     on = SEARCH.active('scenarios');
-    return `<section class="band"><div class="sec-h"><h2>劇本／團</h2>${S.worlds.length ? SEARCH.box('scenarios') : ''}<div class="row">${layBar('worlds')}${E(`<button class="btn sm pri" data-act="addWorld">${ic('plus')}新增劇本</button>`)}</div></div><div class="sres">${on ? `<p class="sinfo" role="status">找到 ${list.length} 個劇本</p>` : ''}${list.length ? worldList(list) : empty(on ? '沒有符合的劇本。' : '還沒有劇本。')}</div></section>`
+    return `<section class="band"><div class="sec-h"><h2>${ed('label:worlds', L('worlds'))}</h2>${S.worlds.length ? SEARCH.box('scenarios') : ''}<div class="row">${layBar('worlds')}${E(`<button class="btn sm pri" data-act="addWorld">${ic('plus')}新增劇本</button>`)}</div></div><div class="sres">${on ? `<p class="sinfo" role="status">找到 ${list.length} 個劇本</p>` : ''}${list.length ? worldList(list) : empty(on ? '沒有符合的劇本。' : '還沒有劇本。')}</div></section>`
 }
 function wMedia(w) {
     const h = Object.keys(KIND).flatMap(k => all(k).filter(o => o.x.scn === w.id).map(o => card(k, o, 1))).join('');
@@ -4878,21 +4870,6 @@ function relPreview(c, list) {
     });
     return `<h3 style="margin:28px 0 10px">關係預覽</h3><div class="fig" data-graph="${key}" data-title="${esc(c.name)}的關係圖"><svg role="img" aria-label="${esc(c.name)}的關係圖"></svg></div>`
 }
-cRel = (c, t) => {
-    const list = S.chars.flatMap(
-        a => a.relations.filter(r => (a === c || r.to === c.id) && C(r.to)).map(r => ({
-            a,
-            r,
-            o: a === c ? C(r.to) : a
-        }))
-    );
-    return `<div class="sec-h">${H(c, t)}${E(`<button class="btn pri" data-t="rel" data-k="${c.id}">${ic('plus')}新增關係</button>`)}</div>${list.length ? list.map(
-        ({ a, r, o }) => `<div class="rel"><a class="ra" href="#c-${o.id}">${pic(o.avatar,
-        o.name)}</a><div><a class="nm" href="#c-${o.id}">${esc(o.name)}</a>　<b>${esc(r.label)}</b> <span class="w">${esc(scnName(r.scn) || '未指定劇本')}${r.mutual ? '・雙向' : a === c ? '・我方看法' : '・對方看法'}</span><p>${esc(r.note || '')}</p></div>${E(
-            `<span><button class="ib sm" data-t="rel" data-k="${a.id}/${r.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-t="relDel" data-k="${a.id}/${r.id}" aria-label="刪除">${ic('trash')}</button></span>`
-        ) || '<span></span>'}</div>`
-    ).join('') : empty('還沒有關係。')}${relPreview(c, list)}`
-};
 const parse0 = parse;
 parse = h => {
     const k = (h || '').replace(/^#/, '');
@@ -4900,12 +4877,12 @@ parse = h => {
         v: k
     } : parse0(h)
 };
-const NAV = [['library', '作品集'], ['characters', '角色'], ['scenarios', '劇本'], ['graph', '關係圖']];
+const NAV = [['library', 'navLibrary'], ['characters', 'chars'], ['scenarios', 'worlds'], ['graph', 'wGraph']];
 const top0 = topbar;
 topbar = () => top0().replace(
     '<div class="tools">',
     '<div class="tools">' + NAV.map(
-        ([k, l]) => `<a class="btn sm nav${R.v === k ? ' on' : ''}" href="#${k}"${R.v === k ? ' aria-current="page"' : ''}>${l}</a>`
+        ([k, l]) => `<a class="btn sm nav${R.v === k ? ' on' : ''}" href="#${k}"${R.v === k ? ' aria-current="page"' : ''}>${esc(L(l))}</a>`
     ).join('')
 );
 A.jump = d => {
@@ -5552,7 +5529,7 @@ norm = d => {
     o.templates.forEach(t => t.fields = fixFields(t.fields));
     o.chars.forEach(c => c.fields = fixFields(c.fields));
     for (const k of ['worlds', 'worldCount', 'wAbout', 'allWorlds'])
-        if (/世界|^劇本$|^個劇本$/.test(o.labels[k]))
+        if (/世界|^劇本(／團)?$|^個劇本(／團)?$/.test(o.labels[k]))
             o.labels[k] = DEF_L[k];
     return o
 };
@@ -5965,3 +5942,187 @@ document.addEventListener(
         canDrag
     };
 })();
+/* ========== 角色 IF 線（分支樹，只在角色頁） ========== */
+TYPES.ifline = { name: 'IF 線', label: 'IF 線分支樹' };
+const normIf = norm;
+norm = d => {
+    const o = normIf(d);
+    o.chars.forEach(c => {
+        if (c.ifInit)
+            return;
+        c.ifInit = 1;
+        if (c.tabs.some(t => t.type === 'ifline'))
+            return;
+        const old = c.tabs.find(t => t.type === 'articles' && t.name === 'IF 線');
+        if (old && !old.items.length && !String(old.body || '').trim())
+            old.type = 'ifline';
+        else
+            c.tabs.push(newTab('ifline', old ? 'IF 分支' : 'IF 線'));
+    });
+    return o
+};
+/* 某條分支裡的角色版本（舊的單一版本資料會自動轉進來） */
+function versIf(c, x) {
+    if (!x.vers) {
+        x.vers = x.vname || x.vimg || x.vsummary || x.vfields ? [{ id: x.id + 'v', cid: c.id, title: x.vname || '', img: x.vimg || '', imgArtist: x.vimgArtist || '', imgLink: x.vimgLink || '', summary: x.vsummary || '', fields: x.vfields || '' }] : [];
+        ['vname', 'vimg', 'vimgArtist', 'vimgLink', 'vsummary', 'vfields'].forEach(k => delete x[k])
+    }
+    return x.vers.filter(v => C(v.cid))
+}
+function cIf(c, t) {
+    const narrow = innerWidth < 600, straight = t.line === 'straight', nodes = [];
+    const NW = 176, NH = narrow ? 56 : 62, GX = 46, RH = narrow ? 68 : 78, IN = 26, W1 = Math.max(260, Math.min(innerWidth, 600) - 32);
+    let leaf = 0, max = 0, row = 0;
+    const build = (x, depth) => {
+        const n = { x, depth, row: row++ };
+        n.kids = depth < 12 ? t.items.filter(k => (t.items.some(p => p.id === k.parent) ? k.parent : '') === (x ? x.id : '')).map(k => build(k, depth + 1)) : [];
+        n.y = n.kids.length ? (n.kids[0].y + n.kids[n.kids.length - 1].y) / 2 : leaf++;
+        max = Math.max(max, depth);
+        nodes.push(n);
+        return n
+    };
+    build(null, 0);
+    nodes.sort((a, b) => a.row - b.row);
+    const X = n => narrow ? n.depth * IN : n.depth * (NW + GX), Y = n => (narrow ? n.row : n.y) * RH;
+    const Wt = narrow ? W1 : (max + 1) * (NW + GX) - GX, Ht = (narrow ? row : Math.max(1, leaf)) * RH - (RH - NH);
+    const paths = nodes.flatMap(n => n.kids.map(k => {
+        const sw = Math.max(1.4, 4.5 - n.depth * 1.2);
+        let d;
+        if (narrow)
+            d = `M${X(n) + 14} ${Y(n) + NH}V${Y(k) + NH / 2 - 12}Q${X(n) + 14} ${Y(k) + NH / 2} ${X(n) + 26} ${Y(k) + NH / 2}H${X(k)}`;
+        else {
+            const a = X(n) + NW - 2, b = Y(n) + NH / 2, e = X(k) + 2, f = Y(k) + NH / 2, m = a + (e - a) * .55;
+            d = `M${a} ${b}${straight ? `H${m}V${f}H${e}` : `C${m} ${b} ${m} ${f} ${e} ${f}`}`
+        }
+        return `<path class="pbr" stroke-width="${sw}" d="${d}"/>`
+    })).join('');
+    const boxes = nodes.map(n => {
+        const st = `style="left:${X(n)}px;top:${Y(n)}px;width:${narrow ? Wt - X(n) : NW}px;height:${NH}px"`;
+        if (!n.x)
+            return `<div class="pn root" ${st}><b>本篇</b><small>${esc(c.name)}</small></div>`;
+        const cs = versIf(c, n.x).map(v => C(v.cid));
+        return `<a class="pn" href="#c-${c.id}-${t.id}-${n.x.id}" ${st} title="${esc(n.x.desc || '')}"><b>${esc(n.x.title)}</b><small>${mav(cs)}${cs.length ? cs.length + ' 位角色' : '尚無版本'}${n.kids.length ? ` · ${n.kids.length} 分支` : ''}</small></a>`
+    }).join('');
+    return `<div class="sec-h"><h2>${esc(t.name)}</h2>${E(`<div class="row">${narrow ? '' : `<button class="btn sm" data-act="ifLine" data-c="${c.id}" data-t="${t.id}">${straight ? '改成曲線' : '改成直線'}</button>`}<button class="btn pri" data-act="ifOpen" data-c="${c.id}" data-t="${t.id}">${ic('plus')}新增分支</button></div>`)}</div>${t.items.length ? `<div class="pscroll"><div class="ptree" style="width:${Wt}px;height:${Ht}px"><svg width="${Wt}" height="${Ht}">${paths}</svg>${boxes}</div></div>` : empty('還沒有 IF 線。')}`
+}
+const tabIf = tabBody;
+tabBody = (c, t, i) => t.type === 'ifline' ? cIf(c, t) : tabIf(c, t, i);
+A.ifLine = d => {
+    const t = tabOf(d.c, d.t);
+    t.line = t.line === 'straight' ? 'curve' : 'straight';
+    save();
+    render()
+};
+/* 分支整頁 */
+function pageIf(c, t, x) {
+    const base = `c-${c.id}-${t.id}`, anc = [], ids = `data-c="${c.id}" data-t="${t.id}" data-id="${x.id}"`;
+    for (let q = t.items.find(i => i.id === x.parent); q && !anc.includes(q); q = t.items.find(i => i.id === q.parent))
+        anc.unshift(q);
+    const kids = t.items.filter(i => i.parent === x.id);
+    const pic = (k, cls, name) => x[k] ? `<div class="${cls}"><img ${IM(x[k])} alt="${esc(name)}" data-zoom data-group="if${x.id}" data-cap="${esc(capA(name, x[k + 'Artist']))}">${credit(x[k + 'Artist'], x[k + 'Link'])}</div>` : '';
+    const vers = versIf(c, x);
+    const cards = vers.map(v => {
+        const o = C(v.cid), name = v.title || o.name;
+        const rows = String(v.fields || '').split('\n').filter(l => l.trim()).map(l => {
+            const i = l.search(/[:：]/);
+            return i < 0 ? `<dt></dt><dd>${esc(l)}</dd>` : `<dt>${esc(l.slice(0, i))}</dt><dd>${esc(l.slice(i + 1))}</dd>`
+        }).join('');
+        return `<article class="pv">${v.img ? `<div class="im"><img ${IM(v.img)} alt="${esc(name)}" data-zoom data-group="if${x.id}" data-cap="${esc(capA(name, v.imgArtist))}">${credit(v.imgArtist, v.imgLink)}</div>` : ''}<div class="b"><a class="who" href="#c-${o.id}"><span>${pic(o.avatar, o.name)}</span>${esc(o.name)}</a><h3>${esc(name)}</h3>${v.summary ? `<div class="prose">${fmt(v.summary)}</div>` : ''}${rows ? `<dl class="kv">${rows}</dl>` : ''}${E(`<div class="row" style="justify-content:flex-end"><button class="ib sm" data-act="ifVer" ${ids} data-v="${v.id}" aria-label="編輯版本">${ic('edit')}</button><button class="ib sm" data-act="ifVerDel" ${ids} data-v="${v.id}" aria-label="移除版本">${ic('trash')}</button></div>`)}</div></article>`
+    }).join('');
+    return `<section class="band phead"><a class="back" href="#${base}" style="color:var(--mut)">${ic('back')}回到 ${esc(c.name)} 的${esc(t.name)}</a>
+<div class="pathline"><a href="#${base}">本篇</a>${anc.map(a => `<span>›</span><a href="#${base}-${a.id}">${esc(a.title)}</a>`).join('')}<span>›</span><b>${esc(x.title)}</b></div>
+<h1>${esc(x.title)}</h1>${x.desc ? `<p class="lead2">${esc(x.desc)}</p>` : ''}
+${E(`<div class="row" style="margin-top:20px"><button class="btn sm" data-act="ifOpen" ${ids}>${ic('edit')}編輯分支</button><button class="btn sm" data-act="ifDel" ${ids}>${ic('trash')}刪除分支</button></div>`)}</section>
+${x.cover ? `<div class="band" style="padding-top:8px;padding-bottom:8px">${pic('cover', 'pcover', x.title)}</div>` : ''}
+${x.body ? `<section class="band" style="padding-bottom:0"><div class="prose lead">${fmtA(x.body)}</div></section>` : ''}
+<section class="band"><div class="sec-h"><h2>這條線的角色版本</h2>${E(`<button class="btn pri" data-act="ifVer" ${ids}>${ic('plus')}加入角色版本</button>`)}</div>
+${cards ? `<div class="pvs">${cards}</div>` : empty('還沒有角色版本。')}</section>
+<section class="band" style="padding-top:0"><div class="sec-h"><h2>再延伸出去的分支</h2>${E(`<button class="btn pri" data-act="ifOpen" data-c="${c.id}" data-t="${t.id}" data-parent="${x.id}">${ic('plus')}新增分支</button>`)}</div>
+${kids.length ? `<div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${kids.map(k => `<a class="kcard" href="#${base}-${k.id}"><b>${esc(k.title)}</b>${k.desc ? `<p>${esc(k.desc)}</p>` : ''}${mav(versIf(c, k).map(v => C(v.cid)))}</a>`).join('')}</div>` : empty('還沒有延伸分支。')}</section>`
+}
+const charIf = vChar;
+vChar = (c, tab, item) => {
+    const t = c.tabs.find(t => t.id === tab && t.type === 'ifline'), x = t && t.items.find(i => i.id === item);
+    return x ? pageIf(c, t, x) : charIf(c, tab, item)
+};
+A.ifOpen = d => {
+    const t = tabOf(d.c, d.t), x = t.items.find(i => i.id === d.id), cur = x ? x.parent : d.parent || '';
+    const under = i => { for (let q = i, n = 0; q && n < 50; q = t.items.find(a => a.id === q.parent), n++) if (q === x) return true; return false };
+    modal({
+        title: x ? '編輯分支' : '新增 IF 分支',
+        wide: true,
+        body: fld('分支名稱', inp('title', x?.title || '')) + fld('從哪裡長出來', `<select name="parent"><option value="">本篇</option>${t.items.filter(i => !x || !under(i)).map(i => `<option value="${i.id}" ${cur === i.id ? 'selected' : ''}>${esc(i.title)}</option>`).join('')}</select>`) + fld('一句話說明', inp('desc', x?.desc || '', '這條線和本篇有什麼不同')) + fldD('分支圖片', imgFA('cover', x?.cover, 2000, x)) + fld('詳細設定', ta('body', x?.body || '', 8), MDHINT),
+        onOk: f => {
+            const v = vals(f);
+            if (!need(v.title, '請填寫分支名稱'))
+                return false;
+            const n = { title: v.title.trim(), parent: v.parent, desc: v.desc.trim(), cover: v.cover, body: v.body, ...artOf(v, 'cover') };
+            if (x)
+                Object.assign(x, n);
+            else
+                t.items.push({ id: uid(), ...n });
+            save();
+            render()
+        }
+    })
+};
+A.ifVer = d => {
+    const x = tabOf(d.c, d.t).items.find(i => i.id === d.id), vers = versIf(C(d.c), x), v0 = vers.find(v => v.id === d.v);
+    const others = S.chars.filter(o => o === C(v0?.cid) || !vers.some(v => v.cid === o.id)).sort((a, b) => (b.id === d.c) - (a.id === d.c));
+    if (!others.length)
+        return toast('所有角色都已經在這個分支了');
+    modal({
+        title: v0 ? '編輯角色版本' : '加入角色版本',
+        body: fld('角色', `<select name="cid">${others.map(o => `<option value="${o.id}" ${v0?.cid === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>`) + fld('這個版本的名字或身分', inp('title', v0?.title || '', '留空就用角色名字')) + fldD('圖片', imgFA('img', v0?.img, 1800, v0)) + fld('簡介', ta('summary', v0?.summary || '', 4)) + fld('不同的設定', ta('fields', v0?.fields || '', 4, '每行一項，例如\n職業：高中生\n年齡：17')),
+        onOk: f => {
+            const v = vals(f), n = { cid: v.cid, title: v.title.trim(), img: v.img, summary: v.summary, fields: v.fields, ...artOf(v, 'img') };
+            if (v0)
+                Object.assign(v0, n);
+            else
+                x.vers.push({ id: uid(), ...n });
+            save();
+            render()
+        }
+    })
+};
+A.ifVerDel = d => {
+    const x = tabOf(d.c, d.t).items.find(i => i.id === d.id);
+    confirmBox('從這個分支移除這個版本？', '角色本身會保留。', () => {
+        x.vers = x.vers.filter(v => v.id !== d.v);
+        save();
+        render()
+    })
+};
+A.ifDel = d => {
+    const t = tabOf(d.c, d.t), x = t.items.find(i => i.id === d.id);
+    confirmBox('刪除這個分支？', '底下的延伸分支會接到上一層。', () => {
+        t.items.forEach(i => { if (i.parent === x.id) i.parent = x.parent });
+        t.items.splice(t.items.indexOf(x), 1);
+        save();
+        go(`c-${d.c}-${d.t}`);
+        render()
+    })
+};
+/* 觀看模式隱藏拖曳把手 */
+document.head.insertAdjacentHTML('beforeend', '<style>#app.noedit .grip{visibility:hidden}#app.noedit [data-sort=Tf] .grip{visibility:visible}</style>');
+const renderGrip = render;
+render = function () {
+    app.classList.toggle('noedit', !EDIT);
+    renderGrip()
+};
+
+/* ========== 清掉重複的空白分頁（只刪沒有內容的，每個角色做一次） ========== */
+const normDup = norm;
+norm = d => {
+    const o = normDup(d);
+    const full = t => (t.items || []).length || t.stats || String(t.body || '').trim();
+    o.chars.forEach(c => {
+        if (c.dupFixed)
+            return;
+        c.dupFixed = 1;
+        c.tabs = c.tabs.filter((t, i) => full(t) || !c.tabs.some((x, j) => j !== i && x.type === t.type && (
+            TYPES[t.type]?.unique ? full(x) || j < i :
+            full(x) ? x.name === t.name || t.name === TYPES[t.type]?.name : x.name === t.name && j < i)))
+    });
+    return o
+};
