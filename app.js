@@ -6019,7 +6019,7 @@ function pageIf(c, t, x) {
     for (let q = t.items.find(i => i.id === x.parent); q && !anc.includes(q); q = t.items.find(i => i.id === q.parent))
         anc.unshift(q);
     const kids = t.items.filter(i => i.parent === x.id);
-    const pic = (k, cls, name) => x[k] ? `<div class="${cls}"><img ${IM(x[k])} alt="${esc(name)}" data-zoom data-group="if${x.id}" data-cap="${esc(capA(name, x[k + 'Artist']))}">${credit(x[k + 'Artist'], x[k + 'Link'])}</div>` : '';
+    const xpic = (k, cls, name) => x[k] ? `<div class="${cls}"><img ${IM(x[k])} alt="${esc(name)}" data-zoom data-group="if${x.id}" data-cap="${esc(capA(name, x[k + 'Artist']))}">${credit(x[k + 'Artist'], x[k + 'Link'])}</div>` : '';
     const vers = versIf(c, x);
     const cards = vers.map(v => {
         const o = C(v.cid), name = v.title || o.name;
@@ -6033,7 +6033,7 @@ function pageIf(c, t, x) {
 <div class="pathline"><a href="#${base}">本篇</a>${anc.map(a => `<span>›</span><a href="#${base}-${a.id}">${esc(a.title)}</a>`).join('')}<span>›</span><b>${esc(x.title)}</b></div>
 <h1>${esc(x.title)}</h1>${x.desc ? `<p class="lead2">${esc(x.desc)}</p>` : ''}
 ${E(`<div class="row" style="margin-top:20px"><button class="btn sm" data-act="ifOpen" ${ids}>${ic('edit')}編輯分支</button><button class="btn sm" data-act="ifDel" ${ids}>${ic('trash')}刪除分支</button></div>`)}</section>
-${x.cover ? `<div class="band" style="padding-top:8px;padding-bottom:8px">${pic('cover', 'pcover', x.title)}</div>` : ''}
+${x.cover ? `<div class="band" style="padding-top:8px;padding-bottom:8px">${xpic('cover', 'pcover', x.title)}</div>` : ''}
 ${x.body ? `<section class="band" style="padding-bottom:0"><div class="prose lead">${fmtA(x.body)}</div></section>` : ''}
 <section class="band"><div class="sec-h"><h2>這條線的角色版本</h2>${E(`<button class="btn pri" data-act="ifVer" ${ids}>${ic('plus')}加入角色版本</button>`)}</div>
 ${cards ? `<div class="pvs">${cards}</div>` : empty('還沒有角色版本。')}</section>
