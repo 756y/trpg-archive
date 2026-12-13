@@ -2443,6 +2443,32 @@ document.addEventListener(
             }
     }
 );
+/* 一張全新的角色卡（預設分類＋欄位模板） */
+function blankChar() {
+    const layout = S.defaultTabs && S.defaultTabs.length ? S.defaultTabs : DEF_TABS.map(type => ({
+        type,
+        name: TYPES[type].name
+    })).concat({
+        type: 'ifline',
+        name: 'IF 線'
+    });
+    const t = S.templates[0];
+    return {
+        id: uid(),
+        created: Date.now(),
+        refs:[],
+        relations:[],
+        paros:[],
+        tabs: layout.map(x => newTab(x.type, x.name)),
+        fields: t ? t.fields.map(x => ({
+            id: uid(),
+            label: x.label,
+            value: '',
+            long: !!x.long
+        })) : []
+    }
+}
+const splitTags = v => String(v || '').split(/[,，、]/).map(s => s.trim()).filter(Boolean);
 function charForm(c, wid) {
     const n = !c,
     mine = n ? (wid ? [wid] : []) : scnsOf(c).map(w => w.id);
@@ -2460,29 +2486,7 @@ function charForm(c, wid) {
                 '請填寫名字'))
                     return false;
                 if (n) {
-                    const layout = S.defaultTabs && S.defaultTabs.length ? S.defaultTabs : DEF_TABS.map(type => ({
-                        type,
-                        name: TYPES[type].name
-                    })).concat({
-                        type: 'ifline',
-                        name: 'IF 線'
-                    });
-                    const t = S.templates[0];
-                    c = {
-                        id: uid(),
-                        created: Date.now(),
-                        refs:[],
-                        relations:[],
-                        paros:[],
-                        tabs: layout.map(x => newTab(x.type,
-                        x.name)),
-                        fields: t ? t.fields.map(x => ({
-                            id: uid(),
-                            label: x.label,
-                            value: '',
-                            long: !!x.long
-                        })) : []
-                    };
+                    c = blankChar();
                     S.chars.push(c)
                 }
                 Object.assign(
@@ -2493,7 +2497,7 @@ function charForm(c, wid) {
                         name: v.name.trim(),
                         subtitle: v.subtitle.trim(),
                         avatar: v.avatar,
-                        tags: v.tags.split(/[,，、]/).map(s => s.trim()).filter(Boolean)
+                        tags: splitTags(v.tags)
                     }
                 );
                 f.querySelectorAll('[data-scn]').forEach(b => setCast(W(b.dataset.scn),
