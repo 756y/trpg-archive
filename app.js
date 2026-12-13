@@ -901,34 +901,58 @@ const chipsOf = list => list.length ? `<div class="chips">${list.map(
     c => `<a class="chip" href="#c-${c.id}"><span class="a">${pic(c.avatar,
     c.name)}</span>${esc(c.name)}</a>`
 ).join('')}</div>` : '';
+/* 把關係資料整理成圖上的線：同一對角色只合併成一組，不再互相蓋掉 */
+function relEdges(items) {
+    const m = new Map();
+    const add = (a, b, label, mu) => {
+        if (!label)
+            return;
+        const k = a < b ? a + '|' + b : b + '|' + a;
+        let e = m.get(k);
+        if (!e) {
+            e = { a: a < b ? a : b, b: a < b ? b : a, f: [], g: [], mu: false };
+            m.set(k, e)
+        }
+        const side = e.a === a ? e.f : e.g;
+        if (!side.includes(label))
+            side.push(label);
+        if (mu)
+            e.mu = true
+    };
+    items.forEach(({ o, t, r }) => {
+        add(o, t, r.label, r.mutual);
+        add(t, o, r.mutual ? r.label : r.rlabel, r.mutual)
+    });
+    const out = [];
+    m.forEach(e => {
+        if (e.mu)
+            out.push({ a: e.a, b: e.b, label: [...new Set([...e.f, ...e.g])].join('／'), mutual: true });
+        else {
+            if (e.f.length)
+                out.push({ a: e.a, b: e.b, label: e.f.join('／'), mutual: false });
+            if (e.g.length)
+                out.push({ a: e.b, b: e.a, label: e.g.join('／'), mutual: false })
+        }
+    });
+    return out
+}
 function graphData(w, cs) {
     const ids = new Set(cs.map(c => c.id)),
-    map = new Map(),
-    all = w.id === 'all';
+    all = w.id === 'all',
+    items = [];
     cs.forEach(
         c => c.relations.forEach(
             r => {
                 if (!ids.has(r.to) || r.to === c.id || (!all && r.scn !== w.id))
                     return;
-                const k = c.id + '>' + r.to,
-                e = map.get(k);
-                if (e) {
-                    e.label += '／' + r.label;
-                    e.mutual = e.mutual || !!r.mutual
-                } else
-                    map.set(k, {
-                        a: c.id,
-                        b: r.to,
-                        label: r.label,
-                        mutual: !!r.mutual
-                    })
+                items.push({ o: c.id, t: r.to, r })
             }
         )
     );
     return {
         key: 'w' + w.id,
         nodes: cs,
-        edges:[...map.values()],
+        edges: relEdges(items),
         center: null
     }
 }
@@ -1634,11 +1658,23 @@ function cRel(c, t) {
             o: a === c ? C(r.to) : a
         }))
     );
-    const out = list.filter(x => x.a === c),
-    inc = list.filter(x => x.a !== c);
-    const item = ({ a, r, o }) => `<div class="rel"><a class="ra" href="#c-${o.id}" aria-label="${esc(o.name)}">${pic(o.avatar, o.name)}</a><div><a class="nm" href="#c-${o.id}">${esc(o.name)}</a> <span class="w">${esc(scnName(r.scn) || '未指定劇本')}</span><div><b>${esc(r.label)}</b>${r.mutual ? ' <span class="w">雙向</span>' : ''}</div>${r.note ? `<p>${esc(r.note)}</p>` : ''}</div>${E(
-        `<span><button class="ib sm" data-t="rel" data-k="${a.id}/${r.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-t="relDel" data-k="${a.id}/${r.id}" aria-label="刪除">${ic('trash')}</button></span>`
-    ) || '<span></span>'}</div>`;
+    /* 一筆關係拆成兩列：記錄的人看對方、對方看記錄的人，各自一列 */
+    const rows = list.flatMap(({ a, r }) => {
+        const t = C(r.to),
+        back = r.mutual || r.rlabel || r.rnote;
+        return [
+            { from: a, to: t, label: r.label, note: r.note, a, r },
+            back ? { from: t, to: a, label: r.mutual ? r.label : r.rlabel, note: r.rnote, a, r } : null
+        ].filter(Boolean)
+    });
+    const out = rows.filter(x => x.from.id === c.id),
+    inc = rows.filter(x => x.to.id === c.id);
+    const item = ({ from, to, label, note, a, r }) => {
+        const o = from.id === c.id ? to : from;
+        return `<div class="rel"><a class="ra" href="#c-${o.id}" aria-label="${esc(o.name)}">${pic(o.avatar, o.name)}</a><div><a class="nm" href="#c-${o.id}">${esc(o.name)}</a> <span class="w">${esc(scnName(r.scn) || '未指定劇本')}</span>${label ? `<div><b>${esc(label)}</b>${r.mutual ? ' <span class="w">雙向</span>' : ''}</div>` : ''}${note ? `<p>${esc(note)}</p>` : ''}</div>${E(
+            `<span><button class="ib sm" data-t="rel" data-k="${a.id}/${r.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-t="relDel" data-k="${a.id}/${r.id}" aria-label="刪除">${ic('trash')}</button></span>`
+        ) || '<span></span>'}</div>`
+    };
     const group = (title, xs) => xs.length ? `<div><h3>${esc(title)}</h3>${xs.map(item).join('')}</div>` : '';
     return `<div class="sec-h">${H(c, t)}${E(`<button class="btn pri" data-t="rel" data-k="${c.id}">${ic('plus')}新增關係</button>`)}</div>${list.length ? `<div class="rels">${group(L('relOut').replace('{name}', c.name), out)}${group(L('relIn').replace('{name}', c.name), inc)}</div>${relPreview(c, list)}` : empty('還沒有關係。')}`
 }
@@ -2752,6 +2788,14 @@ function artForm(cid, tid, aid) {
         }
     )
 }
+document.addEventListener('change', e => {
+    const t = e.target;
+    if (t && t.name === 'mutual' && t.type === 'checkbox') {
+        const d = (t.form || t.closest('.md') || document).querySelector('[data-rl]');
+        if (d)
+            d.hidden = t.checked
+    }
+});
 function relForm(cid, rid, wid) {
     const c = C(cid),
     r = rid ? c.relations.find(x => x.id === rid) : null;
@@ -2771,7 +2815,7 @@ function relForm(cid, rid, wid) {
                         o => `<option value="${o.id}" ${r && r.to === o.id ? 'selected' : ''}>${esc(o.name)}</option>`
                     ).join('')}</optgroup>`
                 ).join('')}</select>`
-            ) + fld('關係', inp('label', r?.label || '', '例如：青梅竹馬、宿敵、師徒')) + `<label class="ck"><input type="checkbox" name="mutual" ${r?.mutual ? 'checked' : ''}>雙向關係（對方也是這樣看待${esc(c.name)}）</label>` + fld('補充', ta('note', r?.note || '', 3)), onOk: f => {
+            ) + fld(`關係名稱（${esc(c.name)}眼中）`, inp('label', r?.label || '', '例如：青梅竹馬、宿敵、師徒')) + `<label class="ck"><input type="checkbox" name="mutual" ${r?.mutual ? 'checked' : ''}>雙向（對方也這樣稱呼這段關係，名稱一樣）</label><div data-rl ${r?.mutual ? 'hidden' : ''}>${fld('對方眼中的名稱', inp('rlabel', r?.rlabel || '', '不填＝單向，只有你看他'))}</div>` + fld(`${esc(c.name)}的想法`, ta('note', r?.note || '', 3)) + fld('對方的想法', ta('rnote', r?.rnote || '', 3), '兩邊的想法各自保存，不會被「雙向」蓋掉'), onOk: f => {
                 const v = vals(f);
                 if (!need(v.label, '請填寫關係'))
                     return false;
@@ -2784,7 +2828,9 @@ function relForm(cid, rid, wid) {
                     to: v.to,
                     label: v.label.trim(),
                     mutual: !!v.mutual,
-                    note: v.note
+                    rlabel: v.mutual ? '' : (v.rlabel || '').trim(),
+                    note: v.note,
+                    rnote: v.rnote || ''
                 };
                 if (r)
                     Object.assign(r, d);
@@ -4818,7 +4864,7 @@ function cTime(c, t) {
     return `<div class="sec-h">${H(c, t)}</div>${h ? `<ol class="tl">${h}</ol>` : empty('到劇本的時間線新增事件並勾選這位角色。')}`
 }
 function relPreview(c, list) {
-    const map = new Map(),
+    const items = [],
     nodes = [c];
     list.forEach(
         ({ a, r, o }) => {
@@ -4826,19 +4872,7 @@ function relPreview(c, list) {
                 return;
             if (!nodes.includes(o))
                 nodes.push(o);
-            const to = a === c ? o.id : c.id,
-            k = a.id + '>' + to,
-            e = map.get(k);
-            if (e) {
-                e.label += '／' + r.label;
-                e.mutual = e.mutual || !!r.mutual
-            } else
-                map.set(k, {
-                    a: a.id,
-                    b: to,
-                    label: r.label,
-                    mutual: !!r.mutual
-                })
+            items.push({ o: a.id, t: a === c ? o.id : c.id, r })
         }
     );
     if (nodes.length < 2)
@@ -4865,7 +4899,7 @@ function relPreview(c, list) {
     GR.push({
         key,
         nodes,
-        edges:[...map.values()],
+        edges: relEdges(items),
         center: c.id
     });
     return `<h3 style="margin:28px 0 10px">關係預覽</h3><div class="fig" data-graph="${key}" data-title="${esc(c.name)}的關係圖"><svg role="img" aria-label="${esc(c.name)}的關係圖"></svg></div>`
