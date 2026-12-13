@@ -329,7 +329,7 @@ let S, EDIT = false, R = {
 }, evF = 'all', GR = [], lastKey = '', lastPage = '';
 const ROs = [], POS = {};
 const W = id => S.worlds.find(w => w.id === id);
-const C = id => S.chars.find(c => c.id === id);
+const C = id => S.chars.find(c => c.id === id) || (S.col || []).find(c => c.id === id);
 const charsOf = wid => (W(wid)?.cast || []).map(id => S.chars.find(c => c.id === id)).filter(Boolean);
 const scnsOf = c => S.worlds.filter(w => (w.cast || []).includes(c.id));
 const tplOf = id => S.templates.find(t => t.id === id);
@@ -5583,7 +5583,7 @@ norm = d => {
     return o
 };
 const body1 = tabBody;
-tabBody = (c, t, i) => body1(c, t, i) + (t.type === 'intro' ? `<div class="long"><div><h3>經歷過的模組</h3><div class="chips" style="margin-bottom:12px">${scnsOf(c).map(w => `<a class="chip" style="padding-left:12px" href="#w-${w.id}">${esc(w.name)}</a>`).join('') || '<span class="note">還沒有紀錄</span>'}</div>${E(`<button class="btn sm" data-mod="${c.id}">選擇劇本</button>`)}</div></div>` : '');
+tabBody = (c, t, i) => body1(c, t, i) + (t.type === 'intro' && !(S.col || []).includes(c) ? `<div class="long"><div><h3>經歷過的模組</h3><div class="chips" style="margin-bottom:12px">${scnsOf(c).map(w => `<a class="chip" style="padding-left:12px" href="#w-${w.id}">${esc(w.name)}</a>`).join('') || '<span class="note">還沒有紀錄</span>'}</div>${E(`<button class="btn sm" data-mod="${c.id}">選擇劇本</button>`)}</div></div>` : '');
 document.addEventListener(
     'click',
     e => {

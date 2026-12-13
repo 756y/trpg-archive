@@ -322,10 +322,13 @@
     function cTime2(c, t) {
         const nL = lifeOf(c).length,
         nW = works(c).filter(o => o.k).length;
-        const add = mode === 'life' ? E(`<button class="btn pri" data-tla="add" data-c="${c.id}">${ic('plus')}新增事件</button>`) : '';
+        /* 收藏作品的角色只看人生軌跡，沒有創作紀錄 */
+        const solo = (S.col || []).some(x => x.id === c.id),
+        view = solo ? 'life' : mode;
+        const add = view === 'life' ? E(`<button class="btn pri" data-tla="add" data-c="${c.id}">${ic('plus')}新增事件</button>`) : '';
         return `<div class="sec-h"><h2>${ed('tab:' + c.id + ':' + t.id, t.name)}</h2>${add}</div>
- <div class="tlm" role="tablist"><button role="tab" aria-selected="${mode === 'life'}" class="${mode === 'life' ? 'on' : ''}" data-tla="mode" data-id="life">人生軌跡<span>${nL}</span></button><button role="tab" aria-selected="${mode === 'works'}" class="${mode === 'works' ? 'on' : ''}" data-tla="mode" data-id="works">創作紀錄<span>${nW}</span></button></div>
- ${mode === 'life' ? lifeView(c) : worksView(c)}`
+ ${solo ? '' : `<div class="tlm" role="tablist"><button role="tab" aria-selected="${mode === 'life'}" class="${mode === 'life' ? 'on' : ''}" data-tla="mode" data-id="life">人生軌跡<span>${nL}</span></button><button role="tab" aria-selected="${mode === 'works'}" class="${mode === 'works' ? 'on' : ''}" data-tla="mode" data-id="works">創作紀錄<span>${nW}</span></button></div>`}
+ ${view === 'life' ? lifeView(c) : worksView(c)}`
     }
     const tb2 = tabBody;
     tabBody = (c, t, i) => t.type === 'timeline' ? cTime2(c, t) : tb2(c, t, i);
@@ -341,6 +344,7 @@
         const sel = new Set(e ? e.chars : [cid]),
         list = lifeOf(c);
         const others = S.chars.filter(o => o.id !== cid);
+        const solo = (S.col || []).some(x => x.id === cid);
         const who = others.length ? fldD('一起在場的角色', charPick([...sel], cid), '勾選的角色時間線也會出現這個事件，內容共用') : '';
         const pos = e ? '' : fld(
             '放在',
@@ -352,9 +356,9 @@
                 body: fld('事件',
                 inp('title', e?.title || '', '例如：第一次見面')) + fld('時間（共同）',
                 inp('date', e?.date || '', '例如：2019 年春、霧港曆 318 年冬')) + fld('說明',
-                ta('desc', e?.desc || '', 4)) + fld('屬於哪個劇本（可不選）',
+                ta('desc', e?.desc || '', 4)) + (solo ? '' : fld('屬於哪個劇本（可不選）',
                 scnSel(w0 ? w0.id : ''),
-                '選了劇本，事件也會出現在那個劇本的時間線') + who + pos + `<div class="pofw" style="margin-top:0"><b style="font-size:15px">${esc(c.name)}的版本（選填，留空就用共同的內容）</b>${fld('時間',
+                '選了劇本，事件也會出現在那個劇本的時間線')) + who + pos + `<div class="pofw" style="margin-top:0"><b style="font-size:15px">${esc(c.name)}的版本（選填，留空就用共同的內容）</b>${fld('時間',
                 inp('pdate',
                 p.date || '',
                 '例如：17 歲'))}${fld('感想',
@@ -393,7 +397,7 @@
                         if (!chars.includes(k))
                             delete x.per[k]
                     });
-                    const w1 = v.scn && W(v.scn) || null;
+                    const w1 = solo ? w0 : v.scn && W(v.scn) || null;
                     if (!e || w1 !== w0) {
                         if (e) {
                             if (w0)
