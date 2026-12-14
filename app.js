@@ -5337,10 +5337,124 @@ function libRow(type, o) {
     return `<div class="lrow li${ca ? ' clk' : ''}"${ca}><span class="th w sq">${th}</span><span class="t"><b>${type === 'video' && x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(title)}</a>` : esc(type === 'bgm' ? title || 'BGM' : title)}</b><small>${sub}</small></span><span class="la">${link}${type === 'video' || type === 'bgm' ? acts(o) : ''}</span></div>`
 }
 
+/* ========== 劇本頁：全部劇本 ⇄ 時間線預覽（依劇本日期排列；只影響這次瀏覽，不會改到資料） ========== */
+/* 第一次進來預設是全部劇本（關）；之後開或關都會記在這個瀏覽器，下次進來維持上次的選擇 */
+const SCN_TL_KEY = 'oc-scn-timeline';
+let SCN_TL = (() => {
+    try {
+        const v = localStorage.getItem(SCN_TL_KEY);
+        return v === '1'
+    } catch (e) {
+        return false
+    }
+})();
+Object.assign(I, { tl: '<path d="M12 3v18M12 7h7M5 12h7M12 17h7"/>' });
+document.head.insertAdjacentHTML('beforeend', '<style>'
+    + '.stlw .wyr{font:700 22px var(--serif);margin:34px 0 4px;padding-bottom:6px;border-bottom:1px solid var(--ink);display:flex;align-items:baseline;gap:10px}'
+    + '.stlw .wyr:first-child{margin-top:0}'
+    + '.stl-n{font:400 13px var(--sans);color:var(--mut)}'
+    + '.stl-bar{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin:12px 0 4px}'
+    + '.stl-bar span{display:grid;justify-items:center;gap:1px;padding:5px 0 6px;border-radius:8px;background:color-mix(in srgb,var(--ac) var(--l,0%),var(--soft));color:var(--ink)}'
+    + '.stl-bar span small{font:500 11px var(--sans);opacity:.7}'
+    + '.stl-bar span b{font:700 15px var(--sans)}'
+    + '.stl-bar span.z{color:var(--mut)}.stl-bar span.z b{font-weight:400}'
+    + '.stl{list-style:none;margin:14px 0 0;padding:0 0 0 22px;border-left:2px solid var(--line)}'
+    + '.stl-m{position:relative;display:flex;align-items:center;gap:8px;margin:18px 0 8px;font:700 17px var(--serif);color:var(--ink)}'
+    + '.stl-m:first-child{margin-top:2px}'
+    + '.stl-m::before{content:"";position:absolute;left:-30px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 4px var(--bg,#fff)}'
+    + '.stl-m .stl-n{padding:2px 10px;border-radius:999px;background:var(--soft)}'
+    + '.stl-i{position:relative;margin:0 0 8px}'
+    + '.stl-i::before{content:"";position:absolute;left:-27px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--bg,#fff);border:2px solid var(--line)}'
+    + '.stl-a{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px}'
+    + '.stl-a:hover{background:var(--soft)}'
+    + '.stl-c{flex:none;width:72px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--soft)}'
+    + '.stl-c img{width:100%;height:100%;object-fit:cover;display:block}'
+    + '.stl-t{min-width:0;display:grid;gap:2px}'
+    + '.stl-t small{color:var(--mut);font-size:12px}'
+    + '.stl-t a{color:inherit;text-decoration:none}.stl-t a:hover{text-decoration:underline}'
+    + '.stl-t b{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.stl-t em{font-style:normal;color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '</style>');
+/* 日期是自由格式（2026-05-20、2026.5、2026年5月…），轉成可以排序的 YYYYMMDD；認不出來就當作沒填 */
+function scnKey(v) {
+    const t = String(v || '').trim();
+    if (!t)
+        return '';
+    let m = /(\d{4})\s*[-\/.年]\s*(\d{1,2})(?:\s*[-\/.月]\s*(\d{1,2}))?/.exec(t);
+    if (m) {
+        const y = +m[1], mo = +m[2], d = +(m[3] || 0);
+        if (y > 1900 && mo >= 1 && mo <= 12 && d <= 31)
+            return `${y}${String(mo).padStart(2, '0')}${String(d).padStart(2, '0')}`
+    }
+    m = /(?:^|\D)(\d{4})(?:\D|$)/.exec(t);
+    return m && +m[1] > 1900 && +m[1] < 2200 ? m[1] + '0000' : ''
+}
+function scnTimeline(list) {
+    /* 一筆 = 某個角色在某天跑過某個劇本；兩個角色跑同一個本就會出現兩次。
+       日期優先用角色自己的跑團紀錄（c.records），沒有紀錄的才退回劇本本身的日期 */
+    const ok = new Set(list.map(w => w.id)), rows = [];
+    S.chars.forEach(c => {
+        const recs = c.records || [];
+        recs.forEach(r => {
+            const w = r.w ? W(r.w) : null;
+            if (r.w && !ok.has(r.w))
+                return;
+            if (!w && SEARCH.active('scenarios'))
+                return;
+            rows.push({ c, w, name: w ? w.name : r.name || '未命名劇本', raw: r.date || '', kp: r.kp || '' })
+        });
+        scnsOf(c).forEach(w => {
+            if (ok.has(w.id) && !recs.some(r => r.w === w.id))
+                rows.push({ c, w, name: w.name, raw: w.date || '', kp: '' })
+        })
+    });
+    rows.forEach((r, i) => {
+        r.i = i;
+        r.k = scnKey(r.raw)
+    });
+    const dated = rows.filter(r => r.k).sort((a, b) => a.k < b.k ? 1 : a.k > b.k ? -1 : a.i - b.i);
+    const none = rows.filter(r => !r.k);
+    const item = r => `<li class="stl-i"><div class="stl-a">${r.w && r.w.cover ? `<a class="stl-c" href="#w-${r.w.id}"><img src="${esc(U(r.w.cover))}" alt="" loading="lazy"></a>` : ''}<span class="stl-t"><small>${r.raw ? esc(r.raw) : '未填日期'}${r.kp ? ' · KP：' + esc(r.kp) : ''}</small><b>${r.w ? `<a href="#w-${r.w.id}">${esc(r.name)}</a>` : esc(r.name)}</b><em><a href="#c-${r.c.id}">${esc(r.c.name)}</a></em></span></div></li>`;
+    const cnt = n => `<span class="stl-n">${n} 個本</span>`;
+    /* 跟角色「創作紀錄」一樣：年份一行、底下一條橫線，線下面才是跑本記錄（時間軸）。沒填日期的放最上面 */
+    let h = '';
+    if (none.length)
+        h += `<h3 class="wyr">未填日期${cnt(none.length)}</h3><ol class="stl">${none.map(item).join('')}</ol>`;
+    [...new Set(dated.map(r => r.k.slice(0, 4)))].forEach(y => {
+        const ys = dated.filter(r => r.k.startsWith(y)),
+        by = m => ys.filter(r => r.k.slice(4, 6) === String(m).padStart(2, '0')).length,
+        mx = Math.max(1, ...Array.from({ length: 12 }, (_, i) => by(i + 1)));
+        /* 十二個月一排：每個月跑了幾個本，一眼看得出哪幾個月最忙 */
+        const bar = Array.from({ length: 12 }, (_, i) => {
+            const n = by(i + 1);
+            return `<span class="${n ? '' : 'z'}" style="--l:${n ? Math.round(18 + 62 * n / mx) : 0}%" title="${y} 年 ${i + 1} 月：${n} 個本"><small>${i + 1}月</small><b>${n || '·'}</b></span>`
+        }).join('');
+        let mo = '', body = '';
+        ys.forEach(r => {
+            const m = r.k.slice(4, 6);
+            if (m !== mo) {
+                mo = m;
+                body += `<li class="stl-m">${m === '00' ? '未填月份' : +m + ' 月'}${cnt(ys.filter(x => x.k.slice(4, 6) === m).length)}</li>`
+            }
+            body += item(r)
+        });
+        h += `<h3 class="wyr">${y} 年${cnt(ys.length)}</h3><div class="stl-bar">${bar}</div><ol class="stl">${body}</ol>`
+    });
+    return h ? `<div class="stlw">${h}</div>` : empty('還沒有角色的跑團紀錄。')
+}
+A.scnTl = () => {
+    SCN_TL = !SCN_TL;
+    try {
+        localStorage.setItem(SCN_TL_KEY, SCN_TL ? '1' : '0')
+    } catch (e) {}
+    render()
+};
 function vScn() {
     const list = SEARCH.findWorlds(),
-    on = SEARCH.active('scenarios');
-    return `<section class="band"><div class="sec-h phead"><h2>${ed('label:worlds', L('worlds'))}</h2>${S.worlds.length ? SEARCH.box('scenarios') : ''}<div class="row">${E(`<button class="btn sm pri" data-act="addWorld">${ic('plus')}新增劇本</button>`)}</div><div class="row vbar">${layBar('worlds')}</div></div><div class="sres">${on ? `<p class="sinfo" role="status">找到 ${list.length} 個劇本</p>` : ''}${list.length ? worldList(list) : empty(on ? '沒有符合的劇本。' : '還沒有劇本。')}</div></section>`
+    on = SEARCH.active('scenarios'),
+    tl = SCN_TL && S.worlds.length > 0;
+    const tlBtn = S.worlds.length ? `<button type="button" class="hicon${tl ? ' on' : ''}" data-act="scnTl" aria-pressed="${tl}" title="${tl ? '回到全部劇本' : '時間線預覽'}" aria-label="${tl ? '回到全部劇本' : '時間線預覽'}">${ic('tl')}</button>` : '';
+    return `<section class="band"><div class="sec-h phead"><h2>${ed('label:worlds', L('worlds'))}</h2>${S.worlds.length ? SEARCH.box('scenarios') : ''}<div class="row">${E(`<button class="btn sm pri" data-act="addWorld">${ic('plus')}新增劇本</button>`)}${tlBtn}</div><div class="row vbar">${tl ? '' : layBar('worlds')}</div></div><div class="sres">${on ? `<p class="sinfo" role="status">找到 ${list.length} 個劇本</p>` : ''}${list.length ? (tl ? scnTimeline(list) : worldList(list)) : empty(on ? '沒有符合的劇本。' : '還沒有劇本。')}</div></section>`
 }
 function wMedia(w) {
     const h = Object.keys(KIND).flatMap(k => all(k).filter(o => o.x.scn === w.id).map(o => card(k, o, 1))).join('');
