@@ -3574,7 +3574,7 @@ function imgScope(except) {
     const out = [], seenU = new Set();
     const walk = (v, who, d) => {
         if (typeof v === 'string') {
-            if (v !== except && !seenU.has(v + '\n' + who) && (/^data:image\//.test(v) || driveId(v) || /^https?:\/\/\S+\.(png|jpe?g|webp|gif)(\?\S*)?$/i.test(v))) {
+            if (v !== except && !seenU.has(v + '\n' + who) && (/^data:image\//.test(v) || /^drive:[A-Za-z0-9_-]+$/.test(v) || driveId(v) || /^https?:\/\/\S+\.(png|jpe?g|webp|gif)(\?\S*)?$/i.test(v))) {
                 seenU.add(v + '\n' + who);
                 out.push({ u: v, who })
             }
@@ -3585,46 +3585,67 @@ function imgScope(except) {
     return out
 }
 const dHashCache = new Map();
+/* 從圖片（data:／blob:／網址）算 8×8 指紋 */
+const hashSrc = src => new Promise(res => {
+    const im = new Image();
+    let done = false;
+    const end = v => { if (!done) { done = true; res(v) } };
+    setTimeout(() => end(null), 15000);
+    if (!/^(data|blob):/.test(src))
+        im.crossOrigin = 'anonymous';
+    im.onerror = () => end(null);
+    im.onload = () => {
+        try {
+            const cv = document.createElement('canvas');
+            cv.width = 9;
+            cv.height = 8;
+            const cx = cv.getContext('2d');
+            cx.drawImage(im, 0, 0, 9, 8);
+            const px = cx.getImageData(0, 0, 9, 8).data, g = (x, y) => px[(y * 9 + x) * 4] * .3 + px[(y * 9 + x) * 4 + 1] * .59 + px[(y * 9 + x) * 4 + 2] * .11;
+            let bits = '';
+            for (let y = 0; y < 8; y++)
+                for (let x = 0; x < 8; x++)
+                    bits += g(x, y) > g(x + 1, y) ? '1' : '0';
+            end({ bits, r: im.naturalWidth / (im.naturalHeight || 1) })
+        } catch (e) {
+            end(null)
+        }
+    };
+    im.src = src
+});
+/* 雲端硬碟的圖（drive:ID）用登入後的 fullBlob 讀原圖；算過的指紋記在這台裝置上，下次不用再讀 */
+const fpKey = id => 'oc-fp:' + id;
 const dHash = u => {
     if (!dHashCache.has(u))
-        dHashCache.set(u, new Promise(res => {
-            /* 圖片可能是直接存在資料裡，也可能是雲端硬碟／網址：依序試原圖、縮圖；讀不到就放棄比對 */
-            const srcs = /^data:image\//.test(u) ? [u] : [(() => { try { return String(U(u)) } catch (e) { return '' } })(), (() => { try { return driveId(u) ? String(holder('thumb', driveId(u))) : '' } catch (e) { return '' } })()].filter(Boolean);
-            const next = () => {
-                const src = srcs.shift();
-                if (!src)
-                    return res(null);
-                const im = new Image();
-                let done = false;
-                const fail = () => { if (!done) { done = true; next() } };
-                setTimeout(fail, 6000);
-                if (!/^(data|blob):/.test(src))
-                    im.crossOrigin = 'anonymous';
-                im.onerror = fail;
-                im.onload = () => {
-                    if (done)
-                        return;
-                    try {
-                        const cv = document.createElement('canvas');
-                        cv.width = 9;
-                        cv.height = 8;
-                        const cx = cv.getContext('2d');
-                        cx.drawImage(im, 0, 0, 9, 8);
-                        const px = cx.getImageData(0, 0, 9, 8).data, g = (x, y) => px[(y * 9 + x) * 4] * .3 + px[(y * 9 + x) * 4 + 1] * .59 + px[(y * 9 + x) * 4 + 2] * .11;
-                        let bits = '';
-                        for (let y = 0; y < 8; y++)
-                            for (let x = 0; x < 8; x++)
-                                bits += g(x, y) > g(x + 1, y) ? '1' : '0';
-                        done = true;
-                        res({ bits, r: im.naturalWidth / (im.naturalHeight || 1) })
-                    } catch (e) {
-                        fail()
-                    }
-                };
-                im.src = src
-            };
-            next()
-        }));
+        dHashCache.set(u, (async () => {
+            if (/^data:image\//.test(u))
+                return hashSrc(u);
+            const id = /^drive:/.test(u) ? u.slice(6) : (typeof driveId === 'function' ? driveId(u) : '');
+            if (id) {
+                try {
+                    const m = /^([01]{64})\|([\d.]+)$/.exec(localStorage.getItem(fpKey(id)) || '');
+                    if (m)
+                        return { bits: m[1], r: +m[2] }
+                } catch (e) { }
+                if (typeof fullBlob !== 'function')
+                    return null;
+                let url = '';
+                try {
+                    const blob = await Promise.race([fullBlob(id), new Promise((_, rej) => setTimeout(rej, 20000))]);
+                    url = URL.createObjectURL(blob);
+                    const h = await hashSrc(url);
+                    if (h)
+                        try { localStorage.setItem(fpKey(id), h.bits + '|' + h.r) } catch (e) { }
+                    return h
+                } catch (e) {
+                    return null
+                } finally {
+                    if (url)
+                        URL.revokeObjectURL(url)
+                }
+            }
+            return /^https?:/.test(u) ? hashSrc(u) : null
+        })());
     return dHashCache.get(u)
 };
 /* 回傳「已經在哪裡新增過」；沒有就回傳空字串。先比完全一樣，再比長得很像（縮圖／重新存檔過的同一張） */
