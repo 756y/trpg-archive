@@ -4,6 +4,8 @@
     let ft = '', fs = '', fg = '', fopen = false;
     const tagsOf = x => (x.tags || '').split(/[,，、\s]+/).filter(Boolean);
     const uniq = a => [...new Set(a.filter(Boolean))];
+    /* 類型可以多個，存成「小說、漫畫」；舊資料的單一類型不用轉換 */
+    const typesOf = v => uniq(String(v || '').split(/[,，、]+/).map(s => s.trim()));
     /* 一行一個連結，可在網址前後寫名稱 */
     const linksOf = x => (x.links || '').split('\n').map(l => {
         const url = (l.match(/https?:\/\/\S+/) || [])[0];
@@ -28,9 +30,9 @@
     const chips = (key, cur, vals) => vals.length ? `<div class="fchips cofil">${['', ...vals].map(v => `<button type="button" data-act="colF" data-k="${key}" data-v="${esc(v)}" class="${v === cur ? 'on' : ''}">${esc(v || '全部' + key)}</button>`).join('')}</div>` : '';
     function view() {
         const all = items(),
-        list = all.filter(x => (!ft || x.type === ft) && (!fs || x.status === fs) && (!fg || x.tags.includes(fg))),
+        list = all.filter(x => (!ft || typesOf(x.type).includes(ft)) && (!fs || x.status === fs) && (!fg || x.tags.includes(fg))),
         isList = lay('collection') === 'list',
-        filters = chips('類型', ft, uniq(all.map(x => x.type))) + chips('狀態', fs, ST.filter(s => all.some(x => x.status === s))) + chips('標籤', fg, uniq(all.flatMap(x => x.tags))),
+        filters = chips('類型', ft, uniq(all.flatMap(x => typesOf(x.type)))) + chips('狀態', fs, ST.filter(s => all.some(x => x.status === s))) + chips('標籤', fg, uniq(all.flatMap(x => x.tags))),
         n = [ft, fs, fg].filter(Boolean).length;
         return `<section class="band"><div class="sec-h"><h2>收藏</h2><div class="row">${layBar('collection')}${E(`<button class="btn sm pri" data-act="colAdd">${ic('plus')}新增作品</button>`)}</div></div>
 <div class="colbar"><input type="search" id="colq" placeholder="搜尋作品名、作者、標籤、角色" aria-label="搜尋收藏">${filters ? `<button type="button" class="btn${n ? ' on' : ''}" data-act="colFilter" aria-controls="colfil" aria-expanded="${fopen}">篩選${n ? `（${n}）` : ''}</button>` : ''}</div>
@@ -40,12 +42,13 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
     function form(x) {
         const n = !x, o = x || {};
         const sel = (name, opts, cur) => `<select name="${name}">${opts.map(([v, t]) => `<option value="${v}" ${String(cur ?? '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-        const types = uniq(['動漫', '小說', '漫畫', ...items().map(i => i.type)]);
+        const types = uniq(['動漫', '小說', '漫畫', ...items().flatMap(i => typesOf(i.type))]);
+        const typeChips = `<input name="type" value="${esc(o.type || '')}" placeholder="點下面選，或輸入新類型（用、分隔）" aria-label="類型"><div class="fchips cofil cotypes">${types.map(t => `<button type="button" data-cotype="${esc(t)}" class="${typesOf(o.type).includes(t) ? 'on' : ''}" aria-pressed="${typesOf(o.type).includes(t)}">${esc(t)}</button>`).join('')}</div>`;
         const area = (n, ph) => `<textarea name="${n}" rows="3" placeholder="${ph}">${esc(o[n] || '')}</textarea>`;
         modal({
             title: n ? '新增作品' : '封面與作品資料',
             body: fld('作品名', inp('name', o.name || ''))
-                + fld('類型', `<input name="type" list="colTypes" value="${esc(o.type ?? '動漫')}"><datalist id="colTypes">${types.map(t => `<option value="${esc(t)}">`).join('')}</datalist>`)
+                + fldD('類型', typeChips)
                 + fld('狀態', sel('status', ST.map(s => [s, s]), o.status || '看完'))
                 + fldD('封面', imgF('avatar', o.avatar, 1200))
                 + fld('動畫觀看連結', area('links', '第一季 https://youtu.be/…'), '一行一個')
@@ -60,6 +63,7 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
                 if (!need(v.name, '請填寫作品名'))
                     return false;
                 v.tags = tagsOf(v);
+                v.type = typesOf(v.type).join('、');
                 if (n) {
                     const w = { id: uid(), fields: [], refs: [], relations: [], paros: [], ...v, tabs: [['cast', '角色'], ['gallery', '圖庫'], ['bgm', 'BGM'], ['links', '連結']].map(t => newTab(...t)) };
                     everyone().unshift(w);
@@ -285,7 +289,28 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
         else fg = d.v;
         render()
     };
+    /* 類型按鈕和輸入框互相同步 */
+    const markTypes = input => {
+        const on = typesOf(input.value);
+        input.parentElement.querySelectorAll('[data-cotype]').forEach(b => {
+            const yes = on.includes(b.dataset.cotype);
+            b.classList.toggle('on', yes);
+            b.setAttribute('aria-pressed', yes)
+        })
+    };
+    document.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('[data-cotype]');
+        if (!b)
+            return;
+        const input = b.closest('.fl').querySelector('[name=type]'),
+        list = typesOf(input.value),
+        t = b.dataset.cotype;
+        input.value = (list.includes(t) ? list.filter(x => x !== t) : [...list, t]).join('、');
+        markTypes(input)
+    });
     document.addEventListener('input', e => {
+        if (e.target.name === 'type' && e.target.parentElement.querySelector('[data-cotype]'))
+            markTypes(e.target);
         if (e.target.id !== 'colq')
             return;
         const q = e.target.value.trim().toLowerCase();
@@ -310,6 +335,7 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
 .fchips.cofil{gap:5px;margin-bottom:6px}.fchips.cofil button{font-size:12px;line-height:1.4;padding:3px 10px;min-height:28px}
 .colbar{display:flex;gap:8px;margin-bottom:12px}.colbar input{flex:1}.colbar .btn{flex:none}.colbar .btn.on,.colbar .btn[aria-expanded=true]{border-color:var(--ink)}
 #colfil:not([hidden]){margin-bottom:14px}
+.fchips.cofil.cotypes{display:flex;flex-wrap:wrap;margin:6px 0 0}.cotypes button.on{background:var(--ink);color:var(--bg,#fff);border-color:var(--ink)}
 .coplay{display:flex;align-items:center;gap:12px;flex:1;min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer}
 </style>`)
 })();
