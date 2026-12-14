@@ -2345,14 +2345,20 @@ function modal({ title, body, ok = '儲存', danger = false, onOk, wide }) {
             pv.innerHTML = '<span>處理中…</span>';
             try {
                 const u = await readImg(t.files[0], +t.dataset.max || 1600);
-                try {
-                    const where = await findDup(u, imgScope(f.elements[t.dataset.img].value));
-                    if (where) {
-                        toast(`⚠ 這張圖已經在${where}新增過了`);
-                        clearTimeout(toast.t);
-                        toast.t = setTimeout(() => $('.toast')?.classList.remove('show'), 7000)
-                    }
-                } catch (e) { }
+                const wrap = pv.closest('.imgf');
+                let st = wrap.querySelector('.dupst');
+                if (!st)
+                    wrap.insertAdjacentHTML('beforeend', '<span class="pph dupst" role="status"></span>');
+                st = wrap.querySelector('.dupst');
+                st.style.color = '';
+                st.textContent = '⏳ 正在比對有沒有新增過…';
+                const old = f.elements[t.dataset.img].value;
+                findDup(u, imgScope(old)).then(where => {
+                    if (!st.isConnected)
+                        return;
+                    st.style.color = where ? '#b3261e' : '';
+                    st.textContent = where ? `⚠ 已經在${where}新增過了` : '✓ 沒有發現重複'
+                }).catch(() => { st.textContent = '' });
                 f.elements[t.dataset.img].value = u;
                 if (f.elements[t.dataset.img + 'Pos'])
                     f.elements[t.dataset.img + 'Pos'].value = '';
@@ -3693,7 +3699,7 @@ function askDups(dups, total) {
         }, 80)
     })
 }
-async function readMany(fs, max, cb, ask) {
+async function readMany(fs, max, cb, ask, skipCheck) {
     const imgs = fs.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name));
     let bad = fs.length - imgs.length,
     ok = 0;
@@ -3703,7 +3709,8 @@ async function readMany(fs, max, cb, ask) {
         try {
             const u = await readImg(imgs[i], max);
             let where = '';
-            try { where = await findDup(u, pool) } catch (e) { }
+            if (!skipCheck)
+                try { where = await findDup(u, pool) } catch (e) { }
             if (where)
                 dups.push({ name: imgs[i].name, where });
             pool.push({ u, who: '這批的另一張' });
@@ -3761,7 +3768,7 @@ async function galBatch(cid, tid, fs) {
         imgs.push(u);
         srcs.push(f);
         dupAt.push(d)
-    });
+    }, false, true);
     if (!imgs.length) {
         toast('沒有可以讀取的圖片');
         return
@@ -3780,9 +3787,9 @@ async function galBatch(cid, tid, fs) {
             ok: `加入 ${imgs.length} 張`, wide: true, body: `<datalist id="oc-artists">${known.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
  <div class="ball b6${inCol(t) ? ' ballc' : ''}"><span class="note" style="margin:0">一次填給全部</span><input data-all="artist" list="oc-artists" placeholder="繪師" aria-label="全部的繪師">${typeof dtField === 'function' ? dtField('', '', '日期', 'data-all="date" aria-label="全部的日期"') : '<input data-all="date" placeholder="日期" aria-label="全部的日期">'}${inCol(t) ? '<input data-all="link" placeholder="繪師連結 https://" aria-label="全部的繪師連結">' : ''}<select class="rsel" data-all-rate aria-label="全部的內容分級">${rOpts('')}</select>${window.scnBox && !inCol(t) ? scnBox('allscn', '') : ''}<button type="button" class="btn sm" data-apply>套用到全部</button></div>
  <details class="wsel" data-all-with><summary>這批圖全部都有的角色<span></span></summary>${charPick([], cid)}</details>
- ${dupAt.some(Boolean) ? `<p class="note dupbar" style="margin:0;color:#b3261e">⚠ 有 ${dupAt.filter(Boolean).length} 張已經新增過了（紅字標出），按「加入」就會連它們一起加入。<button type="button" class="btn sm" data-rmdup style="margin-left:8px">移除這些重複的</button></p>` : ''}<p class="note" style="margin:0">每張都可以分開填繪師、劇本和 ft. 角色；不要的圖按右邊的 ✕ 移除。</p>${dates.some(Boolean) ? '<p class="note" style="margin:0">已帶入照片的拍攝日期（讀不到的留空），可以直接改。</p>' : ''}
+ <p class="note dupst" role="status" style="margin:0">⏳ 正在比對有沒有新增過…</p><p class="note" style="margin:0">每張都可以分開填繪師、劇本和 ft. 角色；不要的圖按右邊的 ✕ 移除。</p>${dates.some(Boolean) ? '<p class="note" style="margin:0">已帶入照片的拍攝日期（讀不到的留空），可以直接改。</p>' : ''}
  <div class="blist">${imgs.map(
-                (u, i) => `<div class="bitem" data-i="${i}"><img src="${u}" alt="第 ${i + 1} 張"><div class="bf">${dupAt[i] ? `<p class="note" style="margin:0;color:#b3261e">⚠ 已經在${esc(dupAt[i])}新增過了，不要的話按右邊的 ✕ 移除</p>` : ''}<div class="g2"><input name="artist_${i}" list="oc-artists" placeholder="繪師" aria-label="第 ${i + 1} 張的繪師">${typeof dtField === 'function' ? dtField('date_' + i, dates[i] || '', '日期，例如 2026-05', `aria-label="第 ${i + 1} 張的日期"`) : `<input name="date_${i}" value="${esc(dates[i] || '')}" placeholder="日期，例如 2026-05" aria-label="第 ${i + 1} 張的日期">`}</div><input name="link_${i}" placeholder="繪師連結 https://（選填）" aria-label="第 ${i + 1} 張的繪師連結"><input name="note_${i}" placeholder="備註（選填）" aria-label="第 ${i + 1} 張的備註">${window.scnBox && !inCol(t) ? scnBox('scn_' + i, '') : ''}<select class="rsel" name="rate_${i}" aria-label="第 ${i + 1} 張的內容分級">${rOpts('')}</select><details class="wsel"><summary>ft. 角色<span></span></summary>${charPick([], cid)}</details></div><button type="button" class="ib sm" data-brm aria-label="移除第 ${i + 1} 張" title="不要這張">${ic('x')}</button></div>`
+                (u, i) => `<div class="bitem" data-i="${i}"><img src="${u}" alt="第 ${i + 1} 張"><div class="bf"><div class="g2"><input name="artist_${i}" list="oc-artists" placeholder="繪師" aria-label="第 ${i + 1} 張的繪師">${typeof dtField === 'function' ? dtField('date_' + i, dates[i] || '', '日期，例如 2026-05', `aria-label="第 ${i + 1} 張的日期"`) : `<input name="date_${i}" value="${esc(dates[i] || '')}" placeholder="日期，例如 2026-05" aria-label="第 ${i + 1} 張的日期">`}</div><input name="link_${i}" placeholder="繪師連結 https://（選填）" aria-label="第 ${i + 1} 張的繪師連結"><input name="note_${i}" placeholder="備註（選填）" aria-label="第 ${i + 1} 張的備註">${window.scnBox && !inCol(t) ? scnBox('scn_' + i, '') : ''}<select class="rsel" name="rate_${i}" aria-label="第 ${i + 1} 張的內容分級">${rOpts('')}</select><details class="wsel"><summary>ft. 角色<span></span></summary>${charPick([], cid)}</details></div><button type="button" class="ib sm" data-brm aria-label="移除第 ${i + 1} 張" title="不要這張">${ic('x')}</button></div>`
             ).join('')}</div>`, onOk: f => {
                 const v = vals(f),
                 items = [];
@@ -3825,6 +3832,39 @@ async function galBatch(cid, tid, fs) {
             }
         }
     );
+    /* 一打開視窗就開始比對，進度和結果都顯示在最上面（按「加入」之前就看得到） */
+    (async () => {
+        const st = el.querySelector('.dupst'), pool = imgScope(), n = imgs.length;
+        let found = 0;
+        for (let i = 0; i < n; i++) {
+            if (!el.isConnected)
+                return;
+            if (st)
+                st.textContent = `⏳ 正在比對有沒有新增過… ${i + 1} / ${n}`;
+            let where = '';
+            try { where = await findDup(imgs[i], pool) } catch (e) { }
+            pool.push({ u: imgs[i], who: '這批的另一張' });
+            if (where) {
+                found++;
+                dupAt[i] = where;
+                const b = el.querySelector(`.bitem[data-i="${i}"] .bf`);
+                if (b)
+                    b.insertAdjacentHTML('afterbegin', `<p class="note" style="margin:0;color:#b3261e">⚠ 已經在${esc(where)}新增過了，不要的話按右邊的 ✕ 移除</p>`)
+            }
+        }
+        if (!st || !el.isConnected)
+            return;
+        let bad = 0;
+        for (const e of pool.slice(0, 200))
+            if (e.who !== '這批的另一張' && !(await dHash(e.u)))
+                bad++;
+        const tail = bad ? `（有 ${bad} 張舊圖讀不到，那幾張沒辦法比對）` : '';
+        if (found) {
+            st.style.color = '#b3261e';
+            st.innerHTML = `⚠ 有 ${found} 張已經新增過了（紅字標出），按「加入」會連它們一起加入。<button type="button" class="btn sm" data-rmdup style="margin-left:8px">移除這些重複的</button>${esc(tail)}`
+        } else
+            st.textContent = '✓ 比對完成，沒有發現重複' + tail
+    })();
     /* 「這批圖全部都有的角色」勾選／取消時，馬上同步到每一張圖，不用再按套用 */
     el.addEventListener('click', e => {
         const chip = e.target.closest('[data-all-with] .cpick .chip');
@@ -3855,7 +3895,11 @@ async function galBatch(cid, tid, fs) {
         e => {
             if (e.target.closest('[data-rmdup]')) {
                 $$('.bitem', el).forEach(b => dupAt[b.dataset.i] && b.remove());
-                el.querySelector('.dupbar')?.remove();
+                const st = el.querySelector('.dupst');
+                if (st) {
+                    st.style.color = '';
+                    st.textContent = '✓ 已移除重複的圖片'
+                }
                 upd();
                 return
             }
