@@ -6262,9 +6262,10 @@ document.addEventListener(
     function cSprites(c, t) {
         const items = t.items,
         at = `data-p="${c.id}" data-t="${t.id}"`;
-        const card = s => `<figure class="sp" data-sid="${s.id}"><div class="spi">${EDIT ? grip('spg') : ''}<img ${IM(s.img)} alt="${esc(c.name)}" loading="lazy" decoding="async" draggable="false" data-zoom data-group="sp${t.id}" data-cap="${esc(c.name)}"></div>
-  ${E(
-            `<span class="spw"><button type="button" class="ib sm" data-act="spMenu" aria-haspopup="menu" aria-expanded="false" aria-label="更多" title="更多">${ic('dots')}</button><div class="spm" role="menu" hidden><button type="button" role="menuitem" data-act="spMain" ${at} data-id="${s.id}">設為主圖片</button><button type="button" role="menuitem" class="dg" data-act="delSprite" ${at} data-id="${s.id}">刪除</button></div></span>`
+        /* 按鈕排在圖下面，樣式和圖庫相同：拖曳、設為主圖、刪除 */
+        const mainBtn = s => `<button type="button" class="ib sm" data-act="spMain" ${at} data-id="${s.id}" aria-label="設為主圖" title="設為主圖">${ic('img')}</button>`;
+        const card = s => `<figure class="sp" data-sid="${s.id}"><div class="spi"><img ${IM(s.img)} alt="${esc(c.name)}" loading="lazy" decoding="async" draggable="false" data-zoom data-group="sp${t.id}" data-cap="${esc(c.name)}"></div>${E(
+            `<div class="row" style="justify-content:flex-end">${ctl('Sprite', c.id, s.id, { t: t.id, edit: false, extra: mainBtn(s) })}</div>`
         )}</figure>`;
         const body = items.length ? `<div class="sps" data-sort="Sprite" ${at}>${items.map(card).join('')}</div>` : empty(
             '還沒有立繪。',
