@@ -618,7 +618,7 @@ function ctl(kind, p, id, o = {}) {
     const b = (act,
     icon,
     label) => `<button class="ib sm" data-act="${act}" data-p="${p}" data-id="${id}"${t} aria-label="${label}" title="${label}">${ic(icon)}</button>`;
-    return `<span class="ctl">${o.grip === false ? '' : grip()}${o.edit === false ? '' : b('ed' + kind, 'edit', '編輯')}${b('del' + kind, 'trash', '刪除')}</span>`
+    return `<span class="ctl">${o.grip === false ? '' : grip()}${o.extra || ''}${o.edit === false ? '' : b('ed' + kind, 'edit', '編輯')}${b('del' + kind, 'trash', '刪除')}</span>`
 }
 const credit = (artist, link) => {
     if (!artist)
@@ -1588,7 +1588,8 @@ const ratePick = v => `<div class="rpick" role="radiogroup" aria-label="內容�
 const rField = v => fldD('內容分級', ratePick(v), '勾選後，別人看的時候會先模糊，按下確認才看得到；自己編輯時不會模糊');
 const nwImg = (g, imgHtml) => `<div class="nw${rCls(g)}"${rData(g)}>${imgHtml}${rBadge(g)}${rGate(g)}</div>`;
 function cGal(c, t) {
-    const sh = sharedFor(c, t),
+    const avBtn = (p, tid, g) => `<button type="button" class="ib sm" data-act="galAvatar" aria-label="設為主圖" title="設為主圖" data-c="${c.id}" data-p="${p}" data-t="${tid}" data-id="${g.id}">${ic('img')}</button>`,
+    sh = sharedFor(c, t),
     artists = new Set(t.items.concat(sh.map(x => x.g)).map(g => g.artist).filter(Boolean)),
     link = u => u ? `<figcaption class="cr"><span></span><a href="${esc(u)}" target="_blank" rel="noopener" aria-label="繪師連結">${ic('link')}</a></figcaption>` : '',
     /* 自己的圖：可以編輯、排序 */
@@ -1597,14 +1598,14 @@ function cGal(c, t) {
         `<img ${IM(g.img)} alt="${esc(g.artist ? c.name + '，繪師 ' + g.artist : c.name)}" loading="lazy" decoding="async" draggable="false" data-zoom data-group="gal${t.id}" data-cap="${esc(galCap(g, null, c))}">`
     )}${g.note ? `<p class="gn">${esc(g.note)}</p>` : ''}${withLine(g, null, c)}${link(safeUrl(g.link))}${E(
         `<div class="row" style="justify-content:flex-end">${ctl('Gal', c.id, g.id, {
-            t: t.id
+            t: t.id, extra: avBtn(c.id, t.id, g)
         })}</div>`
     )}</figure>`,
     /* 別處新增、但有 ft. 到這個人（或屬於這部作品）的圖：直接和自己的圖放在一起，要改請回到圖的主人那裡 */
     other = ({ g, o, x }) => `<figure class="gi">${nwImg(
         g,
         `<img ${IM(g.img)} alt="${esc(o.name + ' 的圖庫')}" loading="lazy" decoding="async" draggable="false" data-zoom data-group="gal${t.id}" data-href="#c-${o.id}-${x.id}" data-cap="${esc(galCap(g, o, c))}">`
-    )}${g.note ? `<p class="gn">${esc(g.note)}</p>` : ''}${withLine(g, o, c)}${link(safeUrl(g.link))}</figure>`;
+    )}${g.note ? `<p class="gn">${esc(g.note)}</p>` : ''}${withLine(g, o, c)}${link(safeUrl(g.link))}${E(`<div class="row" style="justify-content:flex-end">${avBtn(o.id, x.id, g)}</div>`)}</figure>`;
     return `${EDIT ? `<div class="dz" data-drop="gal" data-p="${c.id}" data-t="${t.id}">` : ''}<div class="sec-h">${H(c, t)}${E(
         `<div class="row"><button class="btn" data-act="addGal" data-p="${c.id}" data-t="${t.id}">${ic('plus')}新增一張</button><button class="btn pri" data-act="batchGal" data-p="${c.id}" data-t="${t.id}">${ic('img')}批量上傳</button></div>`
     )}</div>${E('<p class="note">可以一次選很多張，也可以直接把圖片拖進這一區。</p>')}${t.items.length + sh.length ? `<p class="note">${t.items.length + sh.length} 張作品${artists.size ? `，來自 ${artists.size} 位繪師` : ''}。點圖可放大。</p>` : ''}
@@ -4846,7 +4847,7 @@ document.addEventListener(
         }
         const im = e.target.closest('img[data-zoom]');
         if (im && app.contains(im) && !im.closest('.nsf')) {
-            const av = EDIT && adjFind(im.dataset.full || im.getAttribute('src'));
+            const av = EDIT && adjFind(im.dataset.group, im.dataset.full || im.getAttribute('src'));
             if (av) {
                 e.preventDefault();
                 return openAdj(av, im.dataset.full || im.getAttribute('src'))
@@ -4972,34 +4973,38 @@ document.addEventListener(
     true
 );
 /* ========== 調整圖片顯示範圍：點圖片放大，框內就是實際會顯示的部分，可拖曳、縮放、重置；按「完成」才儲存 ========== */
-function adjFind(val) {
+/* 只有這些群組的圖可以調範圍；依群組裡的 id 找到圖片的主人，不會只憑網址亂認 */
+const ADJ = [['art', ['cover']], ['av', ['avatar']], ['pv', ['img']], ['pc', ['cover']], ['if', ['cover', 'img']]];
+function adjFind(group, val) {
+    const rule = ADJ.find(([p]) => (group || '').startsWith(p));
+    if (!rule)
+        return null;
+    const id = group.slice(rule[0].length);
+    const find = (o, test, d) => {
+        if (!o || typeof o !== 'object' || d > 9)
+            return null;
+        if (!Array.isArray(o) && test(o))
+            return o;
+        for (const x of Object.values(o)) {
+            const r = find(x, test, d + 1);
+            if (r)
+                return r
+        }
+        return null
+    };
+    const same = (o, k) => typeof o[k] === 'string' && o[k] && (k !== 'img' || 'summary' in o) && (o[k] === val || U(o[k]) === val);
+    /* 劇本 Paro 頁的版本圖存在角色身上，用 paroId 找 */
+    const paro = rule[0] === 'pv' && find(S, o => o.paroId === id && same(o, 'img'), 0);
+    if (paro)
+        return { o: paro, k: 'img' };
+    const owner = find(S, o => o.id === id, 0);
     let hit = null;
-    (function walk(o, d) {
-        if (hit || !o || typeof o !== 'object' || d > 9)
-            return;
-        if (Array.isArray(o)) {
-            for (const x of o) {
-                walk(x, d + 1);
-                if (hit)
-                    return
-            }
-            return
-        }
-        for (const k of ['avatar', 'cover', 'img']) {
-            const v = o[k];
-            if (typeof v === 'string' && v && (k !== 'img' || 'summary' in o) && (v === val || U(v) === val)) {
-                hit = { o, k };
-                return
-            }
-        }
-        for (const k in o) {
-            if (o[k] && typeof o[k] === 'object') {
-                walk(o[k], d + 1);
-                if (hit)
-                    return
-            }
-        }
-    })(S, 0);
+    find(owner, o => {
+        const k = rule[1].find(k => same(o, k));
+        if (k)
+            hit = { o, k };
+        return !!k
+    }, 0);
     return hit
 }
 function openAdj(hit, src) {
@@ -5523,7 +5528,7 @@ function applyPos() {
         for (const k in o) {
             const v = o[k];
             if (typeof v === 'string') {
-                if (v && k.length > 3 && k.endsWith('Pos') && typeof o[k.slice(0, -3)] === 'string' && o[k.slice(0, -3)]) {
+                if (v && k.length > 3 && k.endsWith('Pos') && typeof o[k.slice(0, -3)] === 'string' && o[k.slice(0, -3)] && (k === 'avatarPos' || !m.has(o[k.slice(0, -3)]))) {
                     m.set(o[k.slice(0, -3)], v);
                     m.set(U(o[k.slice(0, -3)]), v)
                 }
@@ -5532,7 +5537,15 @@ function applyPos() {
         }
     })(S, 0);
     app.querySelectorAll('img').forEach(im => {
-        const p = m.size && (m.get(im.dataset.full) || m.get(im.getAttribute('src')));
+        const g = im.dataset.group || '', url = im.dataset.full || im.getAttribute('src');
+        let p = '';
+        if (!/^(gal|lib|ref|mimg|sp)/.test(g)) {
+            if (ADJ.some(([x]) => g.startsWith(x))) {
+                const hit = adjFind(g, url);
+                p = hit ? hit.o[hit.k + 'Pos'] || '' : ''
+            } else
+                p = m.get(url) || m.get(im.getAttribute('src')) || ''
+        }
         if (p) {
             if (im.dataset.pp !== p) {
                 const t = p.split(' '), pos = t[0] + ' ' + t[1], z = parseFloat(t[2]) || 1;
@@ -6717,6 +6730,25 @@ const renderGrip = render;
 render = function () {
     app.classList.toggle('noedit', !EDIT);
     renderGrip()
+};
+
+/* 圖庫的圖設為角色主圖 */
+A.galAvatar = d => {
+    const c = C(d.c), g = tabOf(d.p, d.t)?.items.find(x => x.id === d.id);
+    if (!c || !g)
+        return;
+    const set = () => {
+        c.avatar = g.img;
+        delete c.avatarPos;
+        c.avatarArtist = g.artist || '';
+        c.avatarLink = safeUrl(g.link);
+        save();
+        render();
+        toast('已設為主圖')
+    };
+    if (!c.avatar)
+        return set();
+    confirmBox('換成這張當主圖？', '原本的主圖會被換掉；如果它沒有放在圖庫裡，請先另外保存。', set, '更換')
 };
 
 /* ========== 清掉重複的空白分頁（只刪沒有內容的，每個角色做一次） ========== */
