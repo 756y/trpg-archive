@@ -1463,7 +1463,7 @@ function cIntro(c, t) {
 const wNames = g => (g.with || []).map(id => C(id)).filter(Boolean).map(x => x.name);
 function galCap(g) {
     const w = wNames(g);
-    return [g.artist ? '繪師：' + g.artist : '', g.date, g.note, w.length ? '同框：' + w.join('、') : ''].filter(Boolean).join(' · ')
+    return [g.artist ? '繪師：' + g.artist : '', g.date ? '日期：' + g.date : '', g.note, w.length ? 'ft. ' + w.join('、') : ''].filter(Boolean).join(' · ')
 }
 const wOf = id => S.worlds.find(w => w.id === id);
 function sharedFor(c, t) {
@@ -1495,7 +1495,7 @@ function sharedFor(c, t) {
 }
 const withLine = g => {
     const ns = (g.with || []).map(id => C(id)).filter(Boolean);
-    return ns.length ? `<p class="gw">同框：${ns.map(x => `<a href="#c-${x.id}">${esc(x.name)}</a>`).join('、')}</p>` : ''
+    return ns.length ? `<p class="gw">ft. ${ns.map(x => `<a href="#c-${x.id}">${esc(x.name)}</a>`).join('、')}</p>` : ''
 };
 /* 選角色：只先列出和這位角色有關係的（和已經勾的），其他人用上面的框打名字找 */
 const relatedIds = id => new Set(
@@ -1584,8 +1584,8 @@ function cGal(c, t) {
             return `<figure class="gi" data-sid="${g.id}">${nwImg(
                 g,
                 `<img ${IM(g.img)} alt="${esc(g.artist ? c.name + '，繪師 ' + g.artist : c.name)}" loading="lazy" decoding="async" draggable="false" data-zoom data-group="gal${t.id}" data-cap="${esc(galCap(g))}">`
-            )}<figcaption class="cr"><span>${g.artist ? `<b>${esc(g.artist)}</b>` : ''}${g.artist && g.date ? ' · ' : ''}${esc(g.date || '')}</span>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener" aria-label="繪師連結">${ic('link')}</a>` : ''}</figcaption>${g.note ? `<p class="gn">${esc(g.note)}</p>` : ''}${withLine(g)}${E(
-                `<div class="row" style="justify-content:flex-end"><select class="rsel" data-in="grate" data-p="${c.id}" data-t="${t.id}" data-i="${g.id}" aria-label="內容分級">${rOpts(g.rate)}</select>${ctl('Gal', c.id, g.id, {
+            )}${g.note ? `<p class="gn">${esc(g.note)}</p>` : ''}${withLine(g)}${u ? `<figcaption class="cr"><span></span><a href="${esc(u)}" target="_blank" rel="noopener" aria-label="繪師連結">${ic('link')}</a></figcaption>` : ''}${E(
+                `<div class="row" style="justify-content:flex-end">${ctl('Gal', c.id, g.id, {
                     t: t.id
                 })}</div>`
             )}</figure>`
@@ -1593,13 +1593,13 @@ function cGal(c, t) {
     ).join('')}</div>` : (sh.length ? '' : empty(
         '還沒有圖片。',
         EDIT ? `<button class="btn pri" data-act="batchGal" data-p="${c.id}" data-t="${t.id}">${ic('img')}選擇圖片（可多選）</button>` : ''
-    ))}${sh.length ? `<h3 class="gsh">與其他角色同框</h3><div class="mas">${sh.map(
+    ))}${sh.length ? `<h3 class="gsh">與其他角色 ft.</h3><div class="mas">${sh.map(
         ({ g, o, x }) => {
             const u = safeUrl(g.link);
             return `<figure class="gi">${nwImg(
                 g,
                 `<img ${IM(g.img)} alt="${esc(o.name + ' 的圖庫')}" loading="lazy" decoding="async" draggable="false" data-zoom data-group="gal${t.id}" data-cap="${esc(galCap(g))}">`
-            )}<figcaption class="cr"><span>${g.artist ? `<b>${esc(g.artist)}</b>` : ''}${g.artist && g.date ? ' · ' : ''}${esc(g.date || '')}</span>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener" aria-label="繪師連結">${ic('link')}</a>` : ''}</figcaption>${g.note ? `<p class="gn">${esc(g.note)}</p>` : ''}${withLine(g)}<p class="gw">收錄自 <a href="#c-${o.id}-${x.id}">${esc(o.name)}</a></p></figure>`
+            )}${g.note ? `<p class="gn">${esc(g.note)}</p>` : ''}${withLine(g)}${u ? `<figcaption class="cr"><span></span><a href="${esc(u)}" target="_blank" rel="noopener" aria-label="繪師連結">${ic('link')}</a></figcaption>` : ''}<p class="gw">收錄自 <a href="#c-${o.id}-${x.id}">${esc(o.name)}</a></p></figure>`
         }
     ).join('')}</div>` : ''}${EDIT ? '</div>' : ''}`
 }
@@ -2281,10 +2281,12 @@ const fld = (l, inner, hint) => `<label class="fl"><span>${l}</span>${inner}${hi
 const fldD = (l, inner, hint) => `<div class="fl"><span>${l}</span>${inner}${hint ? `<small>${hint}</small>` : ''}</div>`;
 const inp = (n, v, ph = '') => `<input name="${n}" value="${esc(v)}" placeholder="${esc(ph)}">`;
 const ta = (n, v, rows = 4, ph = '') => `<textarea name="${n}" rows="${rows}" placeholder="${esc(ph)}"${n === 'fields' ? '' : ' data-md'}>${esc(v)}</textarea>`;
-const imgF = (n, v, max) => `<div class="imgf"><div class="prev" data-pv="${n}">${v ? `<img src="${esc(U(v))}" alt="">` : '<span>尚未選擇</span>'}</div><input type="hidden" name="${n}" value="${esc(v || '')}"><div class="row"><label class="btn sm">${ic('img')}選擇圖片<input type="file" accept="image/*" data-img="${n}" data-max="${max}" hidden></label><button type="button" class="btn sm" data-clr="${n}">移除</button></div></div>`;
+const posOk = x => /^\d{1,3}(\.\d+)?% \d{1,3}(\.\d+)?%( \d(\.\d+)?)?$/.test(x || '') ? x : '';
+const imgF = (n, v, max, pos, ratio) => `<div class="imgf"><div class="prev" data-pv="${n}">${v ? `<img src="${esc(U(v))}" alt="">` : '<span>尚未選擇</span>'}</div><input type="hidden" name="${n}" value="${esc(v || '')}">${ratio ? `<input type="hidden" name="${n}Pos" value="${esc(pos || '')}">` : ''}<div class="row"><label class="btn sm">${ic('img')}選擇圖片<input type="file" accept="image/*" data-img="${n}" data-max="${max}" hidden></label><button type="button" class="btn sm" data-clr="${n}">移除</button></div>${ratio ? '<small class="pph">想調整顯示的範圍：存檔後，在頁面上直接點這張圖，就能拖曳、放大縮小。</small>' : ''}</div>`;
 const MDHINT = '選取文字後按上方按鈕加格式；圖片可以直接貼上（Ctrl+V）或拖進來；「折疊」「分頁」會直接插入方塊，點標題或分頁名稱就能改字，按 ＋ 新增分頁';
-const imgFA = (n, v, max, o) => imgF(n, v, max) + `<div class="g2" style="margin-top:8px"><input name="${n}Artist" value="${esc(o?.[n + 'Artist'] || '')}" placeholder="繪師（選填）" aria-label="繪師"><input name="${n}Link" value="${esc(o?.[n + 'Link'] || '')}" placeholder="繪師連結 https://（選填）" aria-label="繪師連結"></div>`;
+const imgFA = (n, v, max, o) => imgF(n, v, max, o?.[n + 'Pos'], n === 'avatar' ? '3 / 4' : '16 / 9') + `<div class="g2" style="margin-top:8px"><input name="${n}Artist" value="${esc(o?.[n + 'Artist'] || '')}" placeholder="繪師（選填）" aria-label="繪師"><input name="${n}Link" value="${esc(o?.[n + 'Link'] || '')}" placeholder="繪師連結 https://（選填）" aria-label="繪師連結"></div>`;
 const artOf = (v, n) => ({
+    [n + 'Pos']: posOk(v[n + 'Pos']),
     [n + 'Artist']: (v[n + 'Artist'] || '').trim(),
     [n + 'Link']: safeUrl(v[n + 'Link'])
 });
@@ -2317,6 +2319,8 @@ function modal({ title, body, ok = '儲存', danger = false, onOk, wide }) {
             const c = e.target.closest('[data-clr]');
             if (c) {
                 f.elements[c.dataset.clr].value = '';
+                if (f.elements[c.dataset.clr + 'Pos'])
+                    f.elements[c.dataset.clr + 'Pos'].value = '';
                 el.querySelector(`[data-pv="${c.dataset.clr}"]`).innerHTML = '<span>尚未選擇</span>'
             }
         }
@@ -2332,6 +2336,8 @@ function modal({ title, body, ok = '儲存', danger = false, onOk, wide }) {
             try {
                 const u = await readImg(t.files[0], +t.dataset.max || 1600);
                 f.elements[t.dataset.img].value = u;
+                if (f.elements[t.dataset.img + 'Pos'])
+                    f.elements[t.dataset.img + 'Pos'].value = '';
                 pv.innerHTML = `<img src="${u}" alt="">`
             } catch (_) {
                 pv.innerHTML = '<span>無法讀取</span>'
@@ -2391,7 +2397,7 @@ function worldForm(w) {
     modal(
         {
             title: n ? '新增劇本' : '封面與簡介',
-            body: fld('名稱', inp('name', w?.name || '', '例如：霧港')) + fld('一句話介紹', inp('tagline', w?.tagline || '')) + fldD('封面圖', imgF('cover', w?.cover, 2000), '建議使用橫式圖片') + fld('作者', inp('author', w?.author || '')) + fld('劇本連結', inp('url', w?.url || '', 'https://…')) + fld('劇本總覽', ta('desc', w?.desc || '', 6), '空一行會分成新段落；細節可以在「劇本設定」分頁分段新增'),
+            body: fld('名稱', inp('name', w?.name || '', '例如：霧港')) + fld('一句話介紹', inp('tagline', w?.tagline || '')) + fldD('封面圖', imgF('cover', w?.cover, 2000, w?.coverPos, '16 / 9'), '建議使用橫式圖片') + fld('作者', inp('author', w?.author || '')) + fld('劇本連結', inp('url', w?.url || '', 'https://…')) + fld('劇本總覽', ta('desc', w?.desc || '', 6), '空一行會分成新段落；細節可以在「劇本設定」分頁分段新增'),
             onOk: f => {
                 const v = vals(f);
                 if (!need(v.name, '請填寫名稱'))
@@ -2411,6 +2417,7 @@ function worldForm(w) {
                         name: v.name.trim(),
                         tagline: v.tagline.trim(),
                         cover: v.cover,
+                        coverPos: posOk(v.coverPos),
                         desc: v.desc,
                         author: v.author.trim(),
                         url: safeUrl(v.url)
@@ -2746,7 +2753,7 @@ function galForm(cid, tid, gid) {
     modal(
         {
             title: g ? '編輯圖片' : '新增圖片',
-            body: fldD('圖片', imgF('img', g?.img, 2400)) + '<div class="g2">' + fld('繪師', inp('artist', g?.artist || '')) + fldD('日期', typeof dtField === 'function' ? dtField('date', g?.date || '', '例如：2026-05') : inp('date', g?.date || '', '例如：2026-05')) + '</div>' + fld('繪師連結', inp('link', g?.link || '', 'https://…'), '會顯示在圖片右下角') + fld('備註', inp('note', g?.note || '', '例如：生日賀圖、私人委託')) + fldD('同框的角色', charPick(g?.with, cid), '勾選後，這張圖也會出現在他們的圖庫裡') + rField(g?.rate),
+            body: fldD('圖片', imgF('img', g?.img, 2400)) + '<div class="g2">' + fld('繪師', inp('artist', g?.artist || '')) + fldD('日期', typeof dtField === 'function' ? dtField('date', g?.date || '', '例如：2026-05') : inp('date', g?.date || '', '例如：2026-05')) + '</div>' + fld('繪師連結', inp('link', g?.link || '', 'https://…'), '會顯示在圖片右下角') + fld('備註', inp('note', g?.note || '', '例如：生日賀圖、私人委託')) + fldD('ft. 角色', charPick(g?.with, cid), '勾選後，這張圖也會出現在他們的圖庫裡') + rField(g?.rate),
             onOk: f => {
                 const v = vals(f);
                 if (!need(v.img, '請選擇圖片'))
@@ -3590,9 +3597,9 @@ async function galBatch(cid, tid, fs) {
             ok: `加入 ${imgs.length} 張`, wide: true, body: `<datalist id="oc-artists">${known.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
  <div class="ball b6"><span class="note" style="margin:0">一次填給全部</span><input data-all="artist" list="oc-artists" placeholder="繪師" aria-label="全部的繪師">${typeof dtField === 'function' ? dtField('', '', '日期', 'data-all="date" aria-label="全部的日期"') : '<input data-all="date" placeholder="日期" aria-label="全部的日期">'}<select class="rsel" data-all-rate aria-label="全部的內容分級">${rOpts('')}</select>${window.scnBox ? scnBox('allscn', '') : ''}<button type="button" class="btn sm" data-apply>套用到全部</button></div>
  <details class="wsel" data-all-with><summary>這批圖全部都有的角色<span></span></summary>${charPick([], cid)}</details>
- <p class="note" style="margin:0">每張都可以分開填繪師、劇本和同框角色；不要的圖按右邊的 ✕ 移除。</p>${dates.some(Boolean) ? '<p class="note" style="margin:0">已帶入照片的拍攝日期（讀不到的留空），可以直接改。</p>' : ''}
+ <p class="note" style="margin:0">每張都可以分開填繪師、劇本和 ft. 角色；不要的圖按右邊的 ✕ 移除。</p>${dates.some(Boolean) ? '<p class="note" style="margin:0">已帶入照片的拍攝日期（讀不到的留空），可以直接改。</p>' : ''}
  <div class="blist">${imgs.map(
-                (u, i) => `<div class="bitem" data-i="${i}"><img src="${u}" alt="第 ${i + 1} 張"><div class="bf"><div class="g2"><input name="artist_${i}" list="oc-artists" placeholder="繪師" aria-label="第 ${i + 1} 張的繪師">${typeof dtField === 'function' ? dtField('date_' + i, dates[i] || '', '日期，例如 2026-05', `aria-label="第 ${i + 1} 張的日期"`) : `<input name="date_${i}" value="${esc(dates[i] || '')}" placeholder="日期，例如 2026-05" aria-label="第 ${i + 1} 張的日期">`}</div><input name="link_${i}" placeholder="繪師連結 https://（選填）" aria-label="第 ${i + 1} 張的繪師連結"><input name="note_${i}" placeholder="備註（選填）" aria-label="第 ${i + 1} 張的備註">${window.scnBox ? scnBox('scn_' + i, '') : ''}<select class="rsel" name="rate_${i}" aria-label="第 ${i + 1} 張的內容分級">${rOpts('')}</select><details class="wsel"><summary>同框角色<span></span></summary>${charPick([], cid)}</details></div><button type="button" class="ib sm" data-brm aria-label="移除第 ${i + 1} 張" title="不要這張">${ic('x')}</button></div>`
+                (u, i) => `<div class="bitem" data-i="${i}"><img src="${u}" alt="第 ${i + 1} 張"><div class="bf"><div class="g2"><input name="artist_${i}" list="oc-artists" placeholder="繪師" aria-label="第 ${i + 1} 張的繪師">${typeof dtField === 'function' ? dtField('date_' + i, dates[i] || '', '日期，例如 2026-05', `aria-label="第 ${i + 1} 張的日期"`) : `<input name="date_${i}" value="${esc(dates[i] || '')}" placeholder="日期，例如 2026-05" aria-label="第 ${i + 1} 張的日期">`}</div><input name="link_${i}" placeholder="繪師連結 https://（選填）" aria-label="第 ${i + 1} 張的繪師連結"><input name="note_${i}" placeholder="備註（選填）" aria-label="第 ${i + 1} 張的備註">${window.scnBox ? scnBox('scn_' + i, '') : ''}<select class="rsel" name="rate_${i}" aria-label="第 ${i + 1} 張的內容分級">${rOpts('')}</select><details class="wsel"><summary>ft. 角色<span></span></summary>${charPick([], cid)}</details></div><button type="button" class="ib sm" data-brm aria-label="移除第 ${i + 1} 張" title="不要這張">${ic('x')}</button></div>`
             ).join('')}</div>`, onOk: f => {
                 const v = vals(f),
                 items = [];
@@ -4199,11 +4206,28 @@ function removeChars(ids) {
 }
 const A = {
     toggleEdit() {
+        /* 切換編輯模式時，畫面停在原本的位置：記住目前看到的第一個項目，重畫後把它放回同樣的高度 */
+        const y0 = window.scrollY,
+        hd = document.querySelector('header.top')?.getBoundingClientRect().bottom || 0,
+        pick = [...app.querySelectorAll('[data-sid]')].find(el => el.getBoundingClientRect().bottom > hd + 4),
+        sid = pick?.dataset.sid,
+        top0 = pick ? pick.getBoundingClientRect().top : 0;
         EDIT = !EDIT;
         try {
             localStorage.setItem('oc-edit', EDIT ? '1' : '0')
         } catch (e) {}
-        render()
+        render();
+        const back = () => {
+            const el = sid ? [...app.querySelectorAll('[data-sid]')].find(x => x.dataset.sid === sid) : null,
+            top = el ? window.scrollY + (el.getBoundingClientRect().top - top0) : y0;
+            window.scrollTo({
+                top: Math.max(0, top),
+                left: 0,
+                behavior: 'instant'
+            })
+        };
+        back();
+        requestAnimationFrame(back)
     },
     addWorld() {
         worldForm()
@@ -4563,6 +4587,11 @@ document.addEventListener(
         }
         const im = e.target.closest('img[data-zoom]');
         if (im && app.contains(im) && !im.closest('.nsf')) {
+            const av = EDIT && adjFind(im.dataset.full || im.getAttribute('src'));
+            if (av) {
+                e.preventDefault();
+                return openAdj(av, im.dataset.full || im.getAttribute('src'))
+            }
             const list = $$(`img[data-zoom][data-group="${im.dataset.group}"]`,
             app).filter(x => !x.closest('.nsf')).sort((x, y) => (+x.closest('[data-n]')?.dataset.n || 0) - (+y.closest('[data-n]')?.dataset.n || 0));
             openLB(
@@ -4683,6 +4712,179 @@ document.addEventListener(
     },
     true
 );
+/* ========== 調整圖片顯示範圍：點圖片放大，框內就是實際會顯示的部分，可拖曳、縮放、重置；按「完成」才儲存 ========== */
+function adjFind(val) {
+    let hit = null;
+    (function walk(o, d) {
+        if (hit || !o || typeof o !== 'object' || d > 9)
+            return;
+        if (Array.isArray(o)) {
+            for (const x of o) {
+                walk(x, d + 1);
+                if (hit)
+                    return
+            }
+            return
+        }
+        for (const k of ['avatar', 'cover', 'img']) {
+            const v = o[k];
+            if (typeof v === 'string' && v && (k !== 'img' || 'summary' in o) && (v === val || U(v) === val)) {
+                hit = { o, k };
+                return
+            }
+        }
+        for (const k in o) {
+            if (o[k] && typeof o[k] === 'object') {
+                walk(o[k], d + 1);
+                if (hit)
+                    return
+            }
+        }
+    })(S, 0);
+    return hit
+}
+function openAdj(hit, src) {
+    const { o, k } = hit,
+    ratio = k === 'avatar' ? 3 / 4 : 16 / 9,
+    cur = (o[k + 'Pos'] || '').split(' '),
+    cl = (v, a, b) => Math.min(b, Math.max(a, v)),
+    el = document.createElement('div');
+    let z = cl(parseFloat(cur[2]) || 1, 1, 4),
+    px = cur[0] ? cl(parseFloat(cur[0]) / 100, 0, 1) : .5,
+    py = cur[1] ? cl(parseFloat(cur[1]) / 100, 0, 1) : .5,
+    W = 0, H = 0, iw = 0, ih = 0, zw = 0, zh = 0, L = 0, T = 0;
+    el.className = 'adj';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', '調整圖片顯示範圍');
+    el.innerHTML = `<p class="adjh">框內就是實際顯示的範圍：拖曳移動、滾輪或雙指縮放。按「完成」才會儲存。</p><div class="adjs"><div class="adjf"><img class="adji" src="${esc(U(src))}" alt="" draggable="false"></div></div><div class="adjb"><button type="button" data-a="out" aria-label="縮小">－</button><input type="range" min="1" max="4" step="0.01" value="1" aria-label="縮放"><button type="button" data-a="in" aria-label="放大">＋</button><button type="button" data-a="reset">重置</button><button type="button" data-a="x">取消</button><button type="button" data-a="ok" class="ok">完成</button></div>`;
+    const st = el.querySelector('.adjs'), f = el.querySelector('.adjf'), im = el.querySelector('.adji'), rg = el.querySelector('input'),
+    size = () => {
+        const r = st.getBoundingClientRect(),
+        mw = Math.max(120, r.width - 32),
+        mh = Math.max(120, r.height - 32);
+        H = Math.min(mh, mw / ratio);
+        W = H * ratio;
+        f.style.width = W + 'px';
+        f.style.height = H + 'px'
+    },
+    layout = () => {
+        if (!iw)
+            return;
+        const s0 = Math.max(W / iw, H / ih);
+        zw = iw * s0 * z;
+        zh = ih * s0 * z;
+        L = px * (W - zw);
+        T = py * (H - zh);
+        im.style.width = zw + 'px';
+        im.style.height = zh + 'px';
+        im.style.left = L + 'px';
+        im.style.top = T + 'px';
+        rg.value = z
+    },
+    init = () => {
+        if (iw || !im.naturalWidth)
+            return;
+        iw = im.naturalWidth;
+        ih = im.naturalHeight;
+        size();
+        layout()
+    },
+    zoomAt = (z2, ax, ay) => {
+        if (!iw)
+            return;
+        z2 = cl(z2, 1, 4);
+        const fx = (ax - L) / zw, fy = (ay - T) / zh, s0 = Math.max(W / iw, H / ih),
+        w2 = iw * s0 * z2, h2 = ih * s0 * z2;
+        z = z2;
+        px = w2 - W > .5 ? cl((ax - fx * w2) / (W - w2), 0, 1) : .5;
+        py = h2 - H > .5 ? cl((ay - fy * h2) / (H - h2), 0, 1) : .5;
+        layout()
+    },
+    close = () => {
+        el.remove();
+        document.removeEventListener('keydown', kd);
+        removeEventListener('resize', onR)
+    },
+    kd = e => {
+        if (e.key === 'Escape')
+            close()
+    },
+    onR = () => {
+        size();
+        layout()
+    },
+    ok = () => {
+        const moved = z > 1.005 || Math.abs(px - .5) > .003 || Math.abs(py - .5) > .003,
+        v = moved ? `${(px * 100).toFixed(1)}% ${(py * 100).toFixed(1)}%` + (z > 1.005 ? ' ' + z.toFixed(2) : '') : '';
+        if (v)
+            o[k + 'Pos'] = v;
+        else
+            delete o[k + 'Pos'];
+        close();
+        save();
+        render()
+    },
+    pts = new Map();
+    let g = null;
+    const base = () => {
+        const a = [...pts.values()];
+        g = { L, T, z, a: a.map(q => ({ ...q })), d: a.length > 1 ? Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) : 0 }
+    };
+    st.addEventListener('pointerdown', e => {
+        st.setPointerCapture(e.pointerId);
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        base()
+    });
+    st.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId) || !iw)
+            return;
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const a = [...pts.values()];
+        if (a.length > 1 && g.d) {
+            const r = f.getBoundingClientRect();
+            zoomAt(g.z * Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) / g.d, (a[0].x + a[1].x) / 2 - r.left, (a[0].y + a[1].y) / 2 - r.top)
+        } else if (a.length === 1 && g.a.length === 1) {
+            const L2 = g.L + a[0].x - g.a[0].x, T2 = g.T + a[0].y - g.a[0].y;
+            px = zw - W > .5 ? cl(L2 / (W - zw), 0, 1) : .5;
+            py = zh - H > .5 ? cl(T2 / (H - zh), 0, 1) : .5;
+            layout()
+        }
+    });
+    ['pointerup', 'pointercancel'].forEach(n => st.addEventListener(n, e => {
+        pts.delete(e.pointerId);
+        base()
+    }));
+    st.addEventListener('wheel', e => {
+        e.preventDefault();
+        const r = f.getBoundingClientRect();
+        zoomAt(z * Math.exp(-e.deltaY * .0015), e.clientX - r.left, e.clientY - r.top)
+    }, { passive: false });
+    rg.addEventListener('input', () => zoomAt(+rg.value, W / 2, H / 2));
+    el.addEventListener('click', e => {
+        const b = e.target.closest('[data-a]');
+        if (!b)
+            return;
+        const a = b.dataset.a;
+        if (a === 'in')
+            zoomAt(z * 1.2, W / 2, H / 2);
+        else if (a === 'out')
+            zoomAt(z / 1.2, W / 2, H / 2);
+        else if (a === 'reset') {
+            z = 1;
+            px = py = .5;
+            layout()
+        } else if (a === 'x')
+            close();
+        else if (a === 'ok')
+            ok()
+    });
+    im.addEventListener('load', init);
+    document.addEventListener('keydown', kd);
+    addEventListener('resize', onR);
+    document.body.appendChild(el);
+    init()
+}
 function openLB(items, i) {
     if (i < 0)
         i = 0;
@@ -5033,10 +5235,78 @@ addEventListener('resize', () => {
     clearTimeout(libT);
     libT = setTimeout(layLib, 120)
 });
+/* 圖庫瀑布流：照順序「左、中、右、左、中、右…」排，每張圖放進目前最矮的那一欄 */
+const masRO = new ResizeObserver(() => {
+    cancelAnimationFrame(masRO.t);
+    masRO.t = requestAnimationFrame(layMas)
+});
+function layMas() {
+    app.querySelectorAll('.mas').forEach(m => {
+        [...m.children].forEach(el => {
+            if (!el.matches('.gi'))
+                return;
+            const h = el.getBoundingClientRect().height + (parseFloat(getComputedStyle(el).marginBottom) || 0),
+            v = 'span ' + Math.max(1, Math.ceil(h / 2));
+            if (el.style.gridRowEnd !== v)
+                el.style.gridRowEnd = v;
+            masRO.observe(el)
+        })
+    })
+}
+/* 圖片顯示位置：把有設定位置的圖（頭像、封面…）套上 object-position，其他地方不受影響 */
+function applyPos() {
+    const m = new Map();
+    (function walk(o, d) {
+        if (!o || typeof o !== 'object' || d > 9)
+            return;
+        if (Array.isArray(o))
+            return o.forEach(x => walk(x, d + 1));
+        for (const k in o) {
+            const v = o[k];
+            if (typeof v === 'string') {
+                if (v && k.length > 3 && k.endsWith('Pos') && typeof o[k.slice(0, -3)] === 'string' && o[k.slice(0, -3)]) {
+                    m.set(o[k.slice(0, -3)], v);
+                    m.set(U(o[k.slice(0, -3)]), v)
+                }
+            } else if (v && typeof v === 'object')
+                walk(v, d + 1)
+        }
+    })(S, 0);
+    app.querySelectorAll('img').forEach(im => {
+        const p = m.size && (m.get(im.dataset.full) || m.get(im.getAttribute('src')));
+        if (p) {
+            if (im.dataset.pp !== p) {
+                const t = p.split(' '), pos = t[0] + ' ' + t[1], z = parseFloat(t[2]) || 1;
+                im.style.objectPosition = pos;
+                if (z > 1) {
+                    im.style.transformOrigin = pos;
+                    im.style.transform = 'scale(' + z + ')';
+                    if (im.parentElement)
+                        im.parentElement.style.overflow = 'hidden'
+                } else {
+                    im.style.transform = '';
+                    im.style.transformOrigin = ''
+                }
+                im.dataset.pp = p
+            }
+        } else if (im.dataset.pp) {
+            im.style.objectPosition = '';
+            im.style.transform = '';
+            im.style.transformOrigin = '';
+            delete im.dataset.pp
+        }
+    })
+}
+new MutationObserver(() => {
+    cancelAnimationFrame(applyPos.t);
+    applyPos.t = requestAnimationFrame(applyPos)
+}).observe(app, { childList: true, subtree: true });
 const render1 = render;
 render = function () {
     render1();
     layLib();
+    layMas();
+    applyPos();
     syncCols()
 };
 A.lay = d => {
@@ -5799,6 +6069,7 @@ document.addEventListener(
                 }
                 Object.assign(c, {
                     avatar: s.img,
+                    avatarPos: '',
                     avatarArtist: '',
                     avatarLink: ''
                 });
