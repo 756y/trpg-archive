@@ -1461,8 +1461,21 @@ function cIntro(c, t) {
     return h
 }
 const wNames = g => (g.with || []).map(id => C(id)).filter(Boolean).map(x => x.name);
-function galCap(g) {
-    const w = wNames(g);
+/* ft. 名單：這張圖的擁有者 + 勾選的角色，排除「正在看的這位」自己 */
+const ftOf = (g, o, self) => {
+    const seen = new Set(self ? [self.id] : []), out = [];
+    /* 圖是放在「作品」（底下有角色的那一層）時，ft. 只列角色，不列作品本身 */
+    const parent = x => x && !x.of && S.chars.some(y => y.of === x.id);
+    [parent(o) ? null : o, ...(g.with || []).map(id => C(id))].forEach(x => {
+        if (x && !seen.has(x.id)) {
+            seen.add(x.id);
+            out.push(x)
+        }
+    });
+    return out
+};
+function galCap(g, o, self) {
+    const w = ftOf(g, o, self).map(x => x.name);
     return [g.artist ? '繪師：' + g.artist : '', g.date ? '日期：' + g.date : '', g.note, w.length ? 'ft. ' + w.join('、') : ''].filter(Boolean).join(' · ')
 }
 const wOf = id => S.worlds.find(w => w.id === id);
@@ -1480,7 +1493,7 @@ function sharedFor(c, t) {
                     if (x.type !== 'gallery')
                         return;
                     x.items.forEach(g => {
-                        if ((g.with || []).includes(c.id))
+                        if ((g.with || []).includes(c.id) || o.of === c.id)
                             out.push({
                                 g,
                                 o,
@@ -1493,8 +1506,8 @@ function sharedFor(c, t) {
     );
     return out
 }
-const withLine = g => {
-    const ns = (g.with || []).map(id => C(id)).filter(Boolean);
+const withLine = (g, o, self) => {
+    const ns = ftOf(g, o, self);
     return ns.length ? `<p class="gw">ft. ${ns.map(x => `<a href="#c-${x.id}">${esc(x.name)}</a>`).join('、')}</p>` : ''
 };
 /* 選角色：只先列出和這位角色有關係的（和已經勾的），其他人用上面的框打名字找 */
@@ -1574,35 +1587,31 @@ const rField = v => fldD('內容分級', ratePick(v), '勾選後，別人看的�
 const nwImg = (g, imgHtml) => `<div class="nw${rCls(g)}"${rData(g)}>${imgHtml}${rBadge(g)}${rGate(g)}</div>`;
 function cGal(c, t) {
     const sh = sharedFor(c, t),
-    artists = new Set(t.items.concat(sh.map(x => x.g)).map(g => g.artist).filter(Boolean));
+    artists = new Set(t.items.concat(sh.map(x => x.g)).map(g => g.artist).filter(Boolean)),
+    link = u => u ? `<figcaption class="cr"><span></span><a href="${esc(u)}" target="_blank" rel="noopener" aria-label="繪師連結">${ic('link')}</a></figcaption>` : '',
+    /* 自己的圖：可以編輯、排序 */
+    own = g => `<figure class="gi" data-sid="${g.id}">${nwImg(
+        g,
+        `<img ${IM(g.img)} alt="${esc(g.artist ? c.name + '，繪師 ' + g.artist : c.name)}" loading="lazy" decoding="async" draggable="false" data-zoom data-group="gal${t.id}" data-cap="${esc(galCap(g, null, c))}">`
+    )}${g.note ? `<p class="gn">${esc(g.note)}</p>` : ''}${withLine(g, null, c)}${link(safeUrl(g.link))}${E(
+        `<div class="row" style="justify-content:flex-end">${ctl('Gal', c.id, g.id, {
+            t: t.id
+        })}</div>`
+    )}</figure>`,
+    /* 別處新增、但有 ft. 到這個人（或屬於這部作品）的圖：直接和自己的圖放在一起，要改請回到圖的主人那裡 */
+    other = ({ g, o, x }) => `<figure class="gi">${nwImg(
+        g,
+        `<img ${IM(g.img)} alt="${esc(o.name + ' 的圖庫')}" loading="lazy" decoding="async" draggable="false" data-zoom data-group="gal${t.id}" data-href="#c-${o.id}-${x.id}" data-cap="${esc(galCap(g, o, c))}">`
+    )}${g.note ? `<p class="gn">${esc(g.note)}</p>` : ''}${withLine(g, o, c)}${link(safeUrl(g.link))}</figure>`;
     return `${EDIT ? `<div class="dz" data-drop="gal" data-p="${c.id}" data-t="${t.id}">` : ''}<div class="sec-h">${H(c, t)}${E(
         `<div class="row"><button class="btn" data-act="addGal" data-p="${c.id}" data-t="${t.id}">${ic('plus')}新增一張</button><button class="btn pri" data-act="batchGal" data-p="${c.id}" data-t="${t.id}">${ic('img')}批量上傳</button></div>`
     )}</div>${E('<p class="note">可以一次選很多張，也可以直接把圖片拖進這一區。</p>')}${t.items.length + sh.length ? `<p class="note">${t.items.length + sh.length} 張作品${artists.size ? `，來自 ${artists.size} 位繪師` : ''}。點圖可放大。</p>` : ''}
- ${t.items.length ? `<div class="mas" data-sort="Gal" data-p="${c.id}" data-t="${t.id}">${t.items.map(
-        g => {
-            const u = safeUrl(g.link);
-            return `<figure class="gi" data-sid="${g.id}">${nwImg(
-                g,
-                `<img ${IM(g.img)} alt="${esc(g.artist ? c.name + '，繪師 ' + g.artist : c.name)}" loading="lazy" decoding="async" draggable="false" data-zoom data-group="gal${t.id}" data-cap="${esc(galCap(g))}">`
-            )}${g.note ? `<p class="gn">${esc(g.note)}</p>` : ''}${withLine(g)}${u ? `<figcaption class="cr"><span></span><a href="${esc(u)}" target="_blank" rel="noopener" aria-label="繪師連結">${ic('link')}</a></figcaption>` : ''}${E(
-                `<div class="row" style="justify-content:flex-end">${ctl('Gal', c.id, g.id, {
-                    t: t.id
-                })}</div>`
-            )}</figure>`
-        }
-    ).join('')}</div>` : (sh.length ? '' : empty(
+ ${t.items.length + sh.length ? `<div class="mas" data-sort="Gal" data-p="${c.id}" data-t="${t.id}">${t.items.map(own).join('')}${sh.map(other).join('')}</div>` : empty(
         '還沒有圖片。',
         EDIT ? `<button class="btn pri" data-act="batchGal" data-p="${c.id}" data-t="${t.id}">${ic('img')}選擇圖片（可多選）</button>` : ''
-    ))}${sh.length ? `<h3 class="gsh">與其他角色 ft.</h3><div class="mas">${sh.map(
-        ({ g, o, x }) => {
-            const u = safeUrl(g.link);
-            return `<figure class="gi">${nwImg(
-                g,
-                `<img ${IM(g.img)} alt="${esc(o.name + ' 的圖庫')}" loading="lazy" decoding="async" draggable="false" data-zoom data-group="gal${t.id}" data-cap="${esc(galCap(g))}">`
-            )}${g.note ? `<p class="gn">${esc(g.note)}</p>` : ''}${withLine(g)}${u ? `<figcaption class="cr"><span></span><a href="${esc(u)}" target="_blank" rel="noopener" aria-label="繪師連結">${ic('link')}</a></figcaption>` : ''}<p class="gw">收錄自 <a href="#c-${o.id}-${x.id}">${esc(o.name)}</a></p></figure>`
-        }
-    ).join('')}</div>` : ''}${EDIT ? '</div>' : ''}`
+    )}${EDIT ? '</div>' : ''}`
 }
+
 const excerpt = s => String(s || '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/^\s*\[\/(折疊|分頁)\]\s*$/gm, '').replace(/^\s*\[(折疊|分頁)\]\s*/gm, '').replace(/^## .*$/gm, '').replace(/^>\s?/gm, '').replace(/[*~]|^-{3,}$/gm, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim().slice(0, 90);
 const artWith = (a, skip, plain) => {
     const ns = (a.with || []).map(id => C(id)).filter(x => x && x.id !== skip);
@@ -1642,17 +1651,16 @@ function cArts(c, t, item) {
     return `<div class="sec-h">${H(c, t)}${E(
         `<button class="btn pri" data-act="addArt" data-p="${c.id}" data-t="${t.id}">${ic('plus')}寫新文章</button>`
     )}</div>
- ${t.items.length ? `<div class="arts" data-sort="Art" data-p="${c.id}" data-t="${t.id}">${t.items.map(
+ ${t.items.length + sh.length ? `<div class="arts" data-sort="Art" data-p="${c.id}" data-t="${t.id}">${t.items.map(
         x => `<article class="art${rCls(x)}" data-sid="${x.id}"${rData(x)}><a href="#c-${c.id}-${t.id}-${x.id}" class="${x.cover ? '' : 'nc'}" draggable="false">${x.cover ? `<div class="th"><img ${IM(x.cover)} alt="" loading="lazy" decoding="async" draggable="false"></div>` : ''}<div>${rOf(x) || x.date ? `<time>${rBadge(x)}${esc(x.date || '')}</time>` : ''}<h3>${esc(x.title)}</h3><p class="ex">${esc(excerpt(x.body))}</p>${artWith(x, c.id, 1)}</div></a>${E(ctl('Art', c.id, x.id, {
             t: t.id
         }))}</article>`
+    ).join('')}${sh.map(
+        ({ a: x, o, x: tt }) => `<article class="art${rCls(x)}"${rData(x)}><a href="#c-${o.id}-${tt.id}-${x.id}" class="${x.cover ? '' : 'nc'}" draggable="false">${x.cover ? `<div class="th"><img ${IM(x.cover)} alt="" loading="lazy" decoding="async" draggable="false"></div>` : ''}<div>${rOf(x) || x.date ? `<time>${rBadge(x)}${esc(x.date || '')}</time>` : ''}<h3>${esc(x.title)}</h3><p class="ex">${esc(excerpt(x.body))}</p><p class="arw">ft. ${[o.name, ...(x.with || []).filter(id => id !== c.id && id !== o.id).map(id => C(id)).filter(Boolean).map(y => y.name)].map(esc).join('、')}</p></div></a></article>`
     ).join('')}</div>` : (sh.length ? '' : empty(
         '還沒有文章。',
         EDIT ? `<button class="btn pri" data-act="addArt" data-p="${c.id}" data-t="${t.id}">${ic('plus')}寫第一篇</button>` : ''
-    ))}
- ${sh.length ? `<h3 class="gsh">在其他角色的文章裡出場</h3><div class="arts">${sh.map(
-        ({ a: x, o, x: tt }) => `<article class="art${rCls(x)}"${rData(x)}><a href="#c-${o.id}-${tt.id}-${x.id}" class="${x.cover ? '' : 'nc'}" draggable="false">${x.cover ? `<div class="th"><img ${IM(x.cover)} alt="" loading="lazy" decoding="async" draggable="false"></div>` : ''}<div>${rOf(x) || x.date ? `<time>${rBadge(x)}${esc(x.date || '')}</time>` : ''}<h3>${esc(x.title)}</h3><p class="ex">${esc(excerpt(x.body))}</p><p class="arw">收錄自 ${esc(o.name)}${(x.with || []).filter(id => id !== c.id).length ? ' · ' + (x.with || []).filter(id => id !== c.id).map(id => C(id)).filter(Boolean).map(y => esc(y.name)).join('、') : ''}</p></div></a></article>`
-    ).join('')}</div>` : ''}`
+    ))}`
 }
 function artView(c, t, a) {
     const i = t.items.indexOf(a),
