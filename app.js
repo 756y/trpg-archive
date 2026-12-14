@@ -1601,11 +1601,13 @@ function cGal(c, t) {
             t: t.id, extra: avBtn(c.id, t.id, g)
         })}</div>`
     )}</figure>`,
-    /* 別處新增、但有 ft. 到這個人（或屬於這部作品）的圖：直接和自己的圖放在一起，要改請回到圖的主人那裡 */
+    /* 別處新增、但有 ft. 到這個人（或屬於這部作品）的圖：和自己的圖放在一起，在這裡也能編輯、刪除（改的是同一張圖） */
     other = ({ g, o, x }) => `<figure class="gi">${nwImg(
         g,
-        `<img ${IM(g.img)} alt="${esc(o.name + ' 的圖庫')}" loading="lazy" decoding="async" draggable="false" data-zoom data-group="gal${t.id}" data-href="#c-${o.id}-${x.id}" data-cap="${esc(galCap(g, o, c))}">`
-    )}${g.note ? `<p class="gn">${esc(g.note)}</p>` : ''}${withLine(g, o, c)}${link(safeUrl(g.link))}${E(`<div class="row" style="justify-content:flex-end">${avBtn(o.id, x.id, g)}</div>`)}</figure>`;
+        `<img ${IM(g.img)} alt="${esc(o.name + ' 的圖庫')}" loading="lazy" decoding="async" draggable="false" data-zoom data-group="gal${t.id}" data-cap="${esc(galCap(g, o, c))}">`
+    )}${g.note ? `<p class="gn">${esc(g.note)}</p>` : ''}${withLine(g, o, c)}${link(safeUrl(g.link))}${E(`<div class="row" style="justify-content:flex-end">${ctl('Gal', o.id, g.id, {
+            t: x.id, extra: avBtn(o.id, x.id, g), grip: false
+        })}</div>`)}</figure>`;
     return `${EDIT ? `<div class="dz" data-drop="gal" data-p="${c.id}" data-t="${t.id}">` : ''}<div class="sec-h">${H(c, t)}${E(
         `<div class="row"><button class="btn" data-act="addGal" data-p="${c.id}" data-t="${t.id}">${ic('plus')}新增一張</button><button class="btn pri" data-act="batchGal" data-p="${c.id}" data-t="${t.id}">${ic('img')}批量上傳</button></div>`
     )}</div>${E('<p class="note">可以一次選很多張，也可以直接把圖片拖進這一區。</p>')}${t.items.length + sh.length ? `<p class="note">${t.items.length + sh.length} 張作品${artists.size ? `，來自 ${artists.size} 位繪師` : ''}。點圖可放大。</p>` : ''}
