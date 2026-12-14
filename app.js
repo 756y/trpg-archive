@@ -330,6 +330,8 @@ let S, EDIT = false, R = {
 const ROs = [], POS = {};
 const W = id => S.worlds.find(w => w.id === id);
 const C = id => S.chars.find(c => c.id === id) || (S.col || []).find(c => c.id === id);
+/* 這個分頁是不是屬於「收藏」裡的作品／角色（收藏沒有 TRPG 劇本，也不能選 TRPG 角色） */
+const inCol = t => (S.col || []).some(c => c.tabs.includes(t));
 const charsOf = wid => (W(wid)?.cast || []).map(id => S.chars.find(c => c.id === id)).filter(Boolean);
 const scnsOf = c => S.worlds.filter(w => (w.cast || []).includes(c.id));
 const tplOf = id => S.templates.find(t => t.id === id);
@@ -3603,11 +3605,11 @@ async function galBatch(cid, tid, fs) {
         {
             title: `新增 ${imgs.length} 張圖片`,
             ok: `加入 ${imgs.length} 張`, wide: true, body: `<datalist id="oc-artists">${known.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
- <div class="ball b6"><span class="note" style="margin:0">一次填給全部</span><input data-all="artist" list="oc-artists" placeholder="繪師" aria-label="全部的繪師">${typeof dtField === 'function' ? dtField('', '', '日期', 'data-all="date" aria-label="全部的日期"') : '<input data-all="date" placeholder="日期" aria-label="全部的日期">'}<select class="rsel" data-all-rate aria-label="全部的內容分級">${rOpts('')}</select>${window.scnBox ? scnBox('allscn', '') : ''}<button type="button" class="btn sm" data-apply>套用到全部</button></div>
+ <div class="ball b6${inCol(t) ? ' ballc' : ''}"><span class="note" style="margin:0">一次填給全部</span><input data-all="artist" list="oc-artists" placeholder="繪師" aria-label="全部的繪師">${typeof dtField === 'function' ? dtField('', '', '日期', 'data-all="date" aria-label="全部的日期"') : '<input data-all="date" placeholder="日期" aria-label="全部的日期">'}${inCol(t) ? '<input data-all="link" placeholder="繪師連結 https://" aria-label="全部的繪師連結">' : ''}<select class="rsel" data-all-rate aria-label="全部的內容分級">${rOpts('')}</select>${window.scnBox && !inCol(t) ? scnBox('allscn', '') : ''}<button type="button" class="btn sm" data-apply>套用到全部</button></div>
  <details class="wsel" data-all-with><summary>這批圖全部都有的角色<span></span></summary>${charPick([], cid)}</details>
  <p class="note" style="margin:0">每張都可以分開填繪師、劇本和 ft. 角色；不要的圖按右邊的 ✕ 移除。</p>${dates.some(Boolean) ? '<p class="note" style="margin:0">已帶入照片的拍攝日期（讀不到的留空），可以直接改。</p>' : ''}
  <div class="blist">${imgs.map(
-                (u, i) => `<div class="bitem" data-i="${i}"><img src="${u}" alt="第 ${i + 1} 張"><div class="bf"><div class="g2"><input name="artist_${i}" list="oc-artists" placeholder="繪師" aria-label="第 ${i + 1} 張的繪師">${typeof dtField === 'function' ? dtField('date_' + i, dates[i] || '', '日期，例如 2026-05', `aria-label="第 ${i + 1} 張的日期"`) : `<input name="date_${i}" value="${esc(dates[i] || '')}" placeholder="日期，例如 2026-05" aria-label="第 ${i + 1} 張的日期">`}</div><input name="link_${i}" placeholder="繪師連結 https://（選填）" aria-label="第 ${i + 1} 張的繪師連結"><input name="note_${i}" placeholder="備註（選填）" aria-label="第 ${i + 1} 張的備註">${window.scnBox ? scnBox('scn_' + i, '') : ''}<select class="rsel" name="rate_${i}" aria-label="第 ${i + 1} 張的內容分級">${rOpts('')}</select><details class="wsel"><summary>ft. 角色<span></span></summary>${charPick([], cid)}</details></div><button type="button" class="ib sm" data-brm aria-label="移除第 ${i + 1} 張" title="不要這張">${ic('x')}</button></div>`
+                (u, i) => `<div class="bitem" data-i="${i}"><img src="${u}" alt="第 ${i + 1} 張"><div class="bf"><div class="g2"><input name="artist_${i}" list="oc-artists" placeholder="繪師" aria-label="第 ${i + 1} 張的繪師">${typeof dtField === 'function' ? dtField('date_' + i, dates[i] || '', '日期，例如 2026-05', `aria-label="第 ${i + 1} 張的日期"`) : `<input name="date_${i}" value="${esc(dates[i] || '')}" placeholder="日期，例如 2026-05" aria-label="第 ${i + 1} 張的日期">`}</div><input name="link_${i}" placeholder="繪師連結 https://（選填）" aria-label="第 ${i + 1} 張的繪師連結"><input name="note_${i}" placeholder="備註（選填）" aria-label="第 ${i + 1} 張的備註">${window.scnBox && !inCol(t) ? scnBox('scn_' + i, '') : ''}<select class="rsel" name="rate_${i}" aria-label="第 ${i + 1} 張的內容分級">${rOpts('')}</select><details class="wsel"><summary>ft. 角色<span></span></summary>${charPick([], cid)}</details></div><button type="button" class="ib sm" data-brm aria-label="移除第 ${i + 1} 張" title="不要這張">${ic('x')}</button></div>`
             ).join('')}</div>`, onOk: f => {
                 const v = vals(f),
                 items = [];
@@ -3641,7 +3643,7 @@ async function galBatch(cid, tid, fs) {
                 if (!items.length)
                     return;
                 items.forEach(x => {
-                    x.scn = window.scnResolve ? scnResolve(x.scn) : ''
+                    x.scn = window.scnResolve && !inCol(t) ? scnResolve(x.scn) : ''
                 });
                 t.items.unshift(...items);
                 save();
@@ -3650,6 +3652,26 @@ async function galBatch(cid, tid, fs) {
             }
         }
     );
+    /* 「這批圖全部都有的角色」勾選／取消時，馬上同步到每一張圖，不用再按套用 */
+    el.addEventListener('click', e => {
+        const chip = e.target.closest('[data-all-with] .cpick .chip');
+        if (!chip)
+            return;
+        /* 等通用的勾選處理先切換完狀態 */
+        setTimeout(() => {
+            const id = chip.dataset.cid, on = chip.getAttribute('aria-pressed') === 'true';
+            $$('.bitem', el).forEach(b => {
+                const p = b.querySelector('.pick'), c = p && p.querySelector(`.chip[data-cid="${id}"]`);
+                if (c)
+                    c.setAttribute('aria-pressed', String(on));
+                else if (on && p)
+                    SEARCH.pickAdd(p, id);
+                const d = b.querySelector('details.wsel'), n = pickedIds(b).length;
+                if (d)
+                    d.querySelector('summary span').textContent = n ? ' ' + n + ' 位' : ''
+            })
+        })
+    });
     const upd = () => {
         const n = $$('.bitem', el).length;
         el.querySelector('h2').textContent = `新增 ${n} 張圖片`;
@@ -3671,9 +3693,9 @@ async function galBatch(cid, tid, fs) {
                     any = true;
                     $$('select[name^="rate_"]', el).forEach(x => x.value = ar.value)
                 }
-                ['artist', 'date'].forEach(
+                ['artist', 'date', 'link'].forEach(
                     k => {
-                        const val = el.querySelector(`[data-all=${k}]`).value.trim();
+                        const val = (el.querySelector(`[data-all=${k}]`) || { value: '' }).value.trim();
                         if (val) {
                             any = true;
                             $$(`input[name^="${k}_"]`,
@@ -3695,7 +3717,13 @@ async function galBatch(cid, tid, fs) {
                     el).forEach(
                         b => {
                             const p = b.querySelector('.pick');
-                            ids.forEach(id => SEARCH.pickAdd(p, id));
+                            ids.forEach(id => {
+                                const chip = p.querySelector(`.chip[data-cid="${id}"]`);
+                                if (chip)
+                                    chip.setAttribute('aria-pressed', 'true');
+                                else
+                                    SEARCH.pickAdd(p, id)
+                            });
                             const d = b.querySelector('details.wsel'),
                             n = pickedIds(b).length;
                             if (d)
@@ -3703,7 +3731,7 @@ async function galBatch(cid, tid, fs) {
                         }
                     )
                 }
-                toast(any ? '已套用，還是可以每張再改' : '先在上面填繪師、日期、劇本或勾角色')
+                toast(any ? '已套用，還是可以每張再改' : inCol(t) ? '先在上面填繪師、日期或勾角色' : '先在上面填繪師、日期、劇本或勾角色')
             }
         }
     )
@@ -5332,6 +5360,8 @@ for (const[name, type]of [['gal', 1], ['art', 0]]) {
         t = tabOf(cid, tid),
         old = t.items.find(x => x.id === id),
         n = t.items.length;
+        if (inCol(t))
+            return;
         el.querySelector('.mb').insertAdjacentHTML('afterbegin', type && window.scnBox ? fldD('劇本／活動', scnBox('scn', old?.scn)) : fld('劇本／活動', scnSel(old?.scn)));
         const form = el.querySelector('form');
         let v;
@@ -5569,8 +5599,8 @@ function addMedia(t, done) {
                 '日期（一行對應一個連結）',
                 '<textarea name="dates" rows="5" wrap="off" placeholder="例如：2026-05-20（選填）"></textarea>',
                 'YouTube 連結會各自帶入上傳日期；只有一行日期、卻有很多連結時，會套用到全部'
-            ) + fld('劇本／活動',
-            scnSel()),
+            ) + (inCol(t) ? '' : fld('劇本／活動',
+            scnSel())),
             onOk: f => {
                 const v = vals(f),
                 u = urls(),
@@ -5586,7 +5616,7 @@ function addMedia(t, done) {
                             id: uid(),
                             url,
                             title: (lines[i] || '').trim() || TYPES[t.type].name + (u.length > 1 ? ' ' + (i + 1) : ''),
-                            scn: v.scn,
+                            scn: v.scn || '',
                             date: dateNorm((dl.length === 1 && u.length > 1 ? dl[0] : dl[i] || '').trim())
                         }
                     )
@@ -5753,7 +5783,7 @@ document.addEventListener(
                                                 modal(
                                                     {
                                                         title: '編輯',
-                                                        body: fld('標題', inp('title', x.title)) + fld('連結', inp('url', x.url)) + fld('日期', inp('date', x.date || '', '例如：2026-05-20')) + fld('劇本／活動', scnSel(x.scn)) + (t.type === 'bgm' ? fld('歌詞', ta('lyrics', x.lyrics || '', 8)) : ''),
+                                                        body: fld('標題', inp('title', x.title)) + fld('連結', inp('url', x.url)) + fld('日期', inp('date', x.date || '', '例如：2026-05-20')) + (inCol(t) ? '' : fld('劇本／活動', scnSel(x.scn))) + (t.type === 'bgm' ? fld('歌詞', ta('lyrics', x.lyrics || '', 8)) : ''),
                                                         onOk: f => {
                                                             const v = vals(f);
                                                             if (!need(safeUrl(v.url), '請填正確連結'))
@@ -6417,7 +6447,9 @@ A.ifOpen = d => {
 };
 A.ifVer = d => {
     const x = tabOf(d.c, d.t).items.find(i => i.id === d.id), vers = versIf(C(d.c), x), v0 = vers.find(v => v.id === d.v);
-    const others = S.chars.filter(o => o === C(v0?.cid) || !vers.some(v => v.cid === o.id)).sort((a, b) => (b.id === d.c) - (a.id === d.c));
+    /* 收藏作品裡的角色，只能選同一部作品的角色；TRPG 角色不列出來 */
+    const me = (S.col || []).find(y => y.id === d.c), pool = me ? S.col.filter(y => y.of && y.of === (me.of || me.id)) : S.chars;
+    const others = pool.filter(o => o === C(v0?.cid) || !vers.some(v => v.cid === o.id)).sort((a, b) => (b.id === d.c) - (a.id === d.c));
     if (!others.length)
         return toast('所有角色都已經在這個分支了');
     modal({
@@ -6452,6 +6484,8 @@ A.ifDel = d => {
         render()
     })
 };
+/* 收藏的批量新增圖片：左上繪師、右上日期、左下繪師連結、右下分級 */
+document.head.insertAdjacentHTML('beforeend', '<style>.ball.ballc{grid-template-columns:repeat(2,minmax(0,1fr))}.ball.ballc .note,.ball.ballc .btn{grid-column:1/-1}.ball.ballc .btn{justify-self:end}.ballc .rsel{min-height:40px;width:100%}</style>');
 /* 觀看模式隱藏拖曳把手 */
 document.head.insertAdjacentHTML('beforeend', '<style>#app.noedit .grip{visibility:hidden}#app.noedit [data-sort=Tf] .grip{visibility:visible}</style>');
 const renderGrip = render;
