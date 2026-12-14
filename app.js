@@ -2345,6 +2345,14 @@ function modal({ title, body, ok = '儲存', danger = false, onOk, wide }) {
             pv.innerHTML = '<span>處理中…</span>';
             try {
                 const u = await readImg(t.files[0], +t.dataset.max || 1600);
+                try {
+                    const where = await findDup(u, imgScope(f.elements[t.dataset.img].value));
+                    if (where) {
+                        toast(`⚠ 這張圖已經在${where}新增過了`);
+                        clearTimeout(toast.t);
+                        toast.t = setTimeout(() => $('.toast')?.classList.remove('show'), 7000)
+                    }
+                } catch (e) { }
                 f.elements[t.dataset.img].value = u;
                 if (f.elements[t.dataset.img + 'Pos'])
                     f.elements[t.dataset.img + 'Pos'].value = '';
@@ -3545,23 +3553,163 @@ document.addEventListener(
 );
 
 /* ---------- batch images ---------- */
-async function readMany(fs, max, cb) {
+/* ---------- 新增圖片時，偵測有沒有新增過（只比對目前這個角色／劇本／作品） ---------- */
+const imgOwner = (o, kind) => `${kind}「${o.name}」`;
+function imgScope(except) {
+    const own = [], col = S.col || [], cur = col.find(x => x.id === R.id);
+    if (R.v === 'world' || R.v === 'paro') {
+        const w = W(R.id);
+        if (w) {
+            own.push([w, imgOwner(w, '劇本')]);
+            charsOf(w.id).forEach(c => own.push([c, imgOwner(c, '角色')]))
+        }
+    } else if (cur) {
+        const wk = cur.of || cur.id;
+        col.filter(x => x.id === wk || x.of === wk).forEach(x => own.push([x, imgOwner(x, x.of ? '角色' : '作品')]))
+    } else {
+        const c = C(R.id);
+        if (c)
+            own.push([c, imgOwner(c, '角色')])
+    }
+    const out = [], seenU = new Set();
+    const walk = (v, who, d) => {
+        if (typeof v === 'string') {
+            if (v !== except && !seenU.has(v + '\n' + who) && (/^data:image\//.test(v) || driveId(v) || /^https?:\/\/\S+\.(png|jpe?g|webp|gif)(\?\S*)?$/i.test(v))) {
+                seenU.add(v + '\n' + who);
+                out.push({ u: v, who })
+            }
+        } else if (v && typeof v === 'object' && d < 9)
+            (Array.isArray(v) ? v : Object.values(v)).forEach(x => walk(x, who, d + 1))
+    };
+    own.forEach(([o, who]) => walk(o, who, 0));
+    return out
+}
+const dHashCache = new Map();
+const dHash = u => {
+    if (!dHashCache.has(u))
+        dHashCache.set(u, new Promise(res => {
+            /* 圖片可能是直接存在資料裡，也可能是雲端硬碟／網址：依序試原圖、縮圖；讀不到就放棄比對 */
+            const srcs = /^data:image\//.test(u) ? [u] : [(() => { try { return String(U(u)) } catch (e) { return '' } })(), (() => { try { return driveId(u) ? String(holder('thumb', driveId(u))) : '' } catch (e) { return '' } })()].filter(Boolean);
+            const next = () => {
+                const src = srcs.shift();
+                if (!src)
+                    return res(null);
+                const im = new Image();
+                let done = false;
+                const fail = () => { if (!done) { done = true; next() } };
+                setTimeout(fail, 6000);
+                if (!/^(data|blob):/.test(src))
+                    im.crossOrigin = 'anonymous';
+                im.onerror = fail;
+                im.onload = () => {
+                    if (done)
+                        return;
+                    try {
+                        const cv = document.createElement('canvas');
+                        cv.width = 9;
+                        cv.height = 8;
+                        const cx = cv.getContext('2d');
+                        cx.drawImage(im, 0, 0, 9, 8);
+                        const px = cx.getImageData(0, 0, 9, 8).data, g = (x, y) => px[(y * 9 + x) * 4] * .3 + px[(y * 9 + x) * 4 + 1] * .59 + px[(y * 9 + x) * 4 + 2] * .11;
+                        let bits = '';
+                        for (let y = 0; y < 8; y++)
+                            for (let x = 0; x < 8; x++)
+                                bits += g(x, y) > g(x + 1, y) ? '1' : '0';
+                        done = true;
+                        res({ bits, r: im.naturalWidth / (im.naturalHeight || 1) })
+                    } catch (e) {
+                        fail()
+                    }
+                };
+                im.src = src
+            };
+            next()
+        }));
+    return dHashCache.get(u)
+};
+/* 回傳「已經在哪裡新增過」；沒有就回傳空字串。先比完全一樣，再比長得很像（縮圖／重新存檔過的同一張） */
+async function findDup(u, pool) {
+    const hit = pool.find(e => e.u === u);
+    if (hit)
+        return hit.who;
+    const h = await dHash(u);
+    if (!h)
+        return '';
+    for (const e of pool.slice(0, 200)) {
+        const k = await dHash(e.u);
+        if (!k || Math.abs(k.r - h.r) / h.r > .03)
+            continue;
+        let n = 0;
+        for (let i = 0; i < 64; i++)
+            if (k.bits[i] !== h.bits[i] && ++n > 3)
+                break;
+        if (n <= 3)
+            return e.who
+    }
+    return ''
+}
+/* 已經新增過的圖：先問，再決定要不要加（只用在「選完圖就直接加入」的地方） */
+function askDups(dups, total) {
+    return new Promise(res => {
+        let sel = null;
+        const el = modal({
+            title: '有圖片已經新增過了',
+            ok: dups.length >= total ? '還是全部加入' : '略過重複的，加入其他的',
+            body: `<p>這 ${total} 張裡有 ${dups.length} 張看起來已經新增過：</p><ul class="steps">${dups.slice(0, 8).map(d => `<li>${esc(d.name)}（在${esc(d.where)}）</li>`).join('')}${dups.length > 8 ? `<li>…還有 ${dups.length - 8} 張</li>` : ''}</ul>${dups.length >= total ? '' : '<button type="button" class="btn sm" data-all style="justify-self:start">連重複的也一起加入</button>'}`,
+            onOk: () => { sel = sel || (dups.length >= total ? 'all' : 'skip') }
+        });
+        el.addEventListener('click', e => {
+            if (e.target.closest('[data-all]')) {
+                sel = 'all';
+                el.querySelector('form').requestSubmit()
+            }
+        });
+        const t = setInterval(() => {
+            if (!el.isConnected) {
+                clearInterval(t);
+                res(sel)
+            }
+        }, 80)
+    })
+}
+async function readMany(fs, max, cb, ask) {
     const imgs = fs.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name));
     let bad = fs.length - imgs.length,
     ok = 0;
+    const pool = imgScope(), dups = [], got = [];
     for (let i = 0; i < imgs.length; i++) {
         toast(`處理圖片 ${i + 1} / ${imgs.length}…`);
         try {
-            cb(await readImg(imgs[i], max),
-            imgs[i]);
-            ok++
+            const u = await readImg(imgs[i], max);
+            let where = '';
+            try { where = await findDup(u, pool) } catch (e) { }
+            if (where)
+                dups.push({ name: imgs[i].name, where });
+            pool.push({ u, who: '這批的另一張' });
+            got.push([u, imgs[i], where])
         } catch (e) {
             bad++
         }
     }
+    let use = got;
+    if (ask && dups.length) {
+        const a = await askDups(dups, got.length);
+        if (!a) {
+            toast('已取消，沒有加入');
+            return { ok: 0, bad, dups, cancelled: true }
+        }
+        if (a === 'skip')
+            use = got.filter(g => !g[2])
+    }
+    use.forEach(g => {
+        cb(g[0], g[1], g[2]);
+        ok++
+    });
     return {
         ok,
-        bad
+        bad,
+        dups,
+        skipped: got.length - use.length
     }
 }
 async function addRefs(cid, fs) {
@@ -3574,7 +3722,9 @@ async function addRefs(cid, fs) {
         caption: '',
         artist: '',
         link: ''
-    }));
+    }), true);
+    if (r.cancelled)
+        return;
     save();
     render();
     toast(r.bad ? `已加入 ${r.ok} 張，${r.bad} 個檔案無法讀取` : `已加入 ${r.ok} 張設定圖`)
@@ -3584,10 +3734,12 @@ async function galBatch(cid, tid, fs) {
     if (!t)
         return;
     const imgs = [],
-    srcs = [];
-    const r = await readMany(fs, 2400, (u, f) => {
+    srcs = [],
+    dupAt = [];
+    const r = await readMany(fs, 2400, (u, f, d) => {
         imgs.push(u);
-        srcs.push(f)
+        srcs.push(f);
+        dupAt.push(d)
     });
     if (!imgs.length) {
         toast('沒有可以讀取的圖片');
@@ -3607,9 +3759,9 @@ async function galBatch(cid, tid, fs) {
             ok: `加入 ${imgs.length} 張`, wide: true, body: `<datalist id="oc-artists">${known.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
  <div class="ball b6${inCol(t) ? ' ballc' : ''}"><span class="note" style="margin:0">一次填給全部</span><input data-all="artist" list="oc-artists" placeholder="繪師" aria-label="全部的繪師">${typeof dtField === 'function' ? dtField('', '', '日期', 'data-all="date" aria-label="全部的日期"') : '<input data-all="date" placeholder="日期" aria-label="全部的日期">'}${inCol(t) ? '<input data-all="link" placeholder="繪師連結 https://" aria-label="全部的繪師連結">' : ''}<select class="rsel" data-all-rate aria-label="全部的內容分級">${rOpts('')}</select>${window.scnBox && !inCol(t) ? scnBox('allscn', '') : ''}<button type="button" class="btn sm" data-apply>套用到全部</button></div>
  <details class="wsel" data-all-with><summary>這批圖全部都有的角色<span></span></summary>${charPick([], cid)}</details>
- <p class="note" style="margin:0">每張都可以分開填繪師、劇本和 ft. 角色；不要的圖按右邊的 ✕ 移除。</p>${dates.some(Boolean) ? '<p class="note" style="margin:0">已帶入照片的拍攝日期（讀不到的留空），可以直接改。</p>' : ''}
+ ${dupAt.some(Boolean) ? `<p class="note dupbar" style="margin:0;color:#b3261e">⚠ 有 ${dupAt.filter(Boolean).length} 張已經新增過了（紅字標出），按「加入」就會連它們一起加入。<button type="button" class="btn sm" data-rmdup style="margin-left:8px">移除這些重複的</button></p>` : ''}<p class="note" style="margin:0">每張都可以分開填繪師、劇本和 ft. 角色；不要的圖按右邊的 ✕ 移除。</p>${dates.some(Boolean) ? '<p class="note" style="margin:0">已帶入照片的拍攝日期（讀不到的留空），可以直接改。</p>' : ''}
  <div class="blist">${imgs.map(
-                (u, i) => `<div class="bitem" data-i="${i}"><img src="${u}" alt="第 ${i + 1} 張"><div class="bf"><div class="g2"><input name="artist_${i}" list="oc-artists" placeholder="繪師" aria-label="第 ${i + 1} 張的繪師">${typeof dtField === 'function' ? dtField('date_' + i, dates[i] || '', '日期，例如 2026-05', `aria-label="第 ${i + 1} 張的日期"`) : `<input name="date_${i}" value="${esc(dates[i] || '')}" placeholder="日期，例如 2026-05" aria-label="第 ${i + 1} 張的日期">`}</div><input name="link_${i}" placeholder="繪師連結 https://（選填）" aria-label="第 ${i + 1} 張的繪師連結"><input name="note_${i}" placeholder="備註（選填）" aria-label="第 ${i + 1} 張的備註">${window.scnBox && !inCol(t) ? scnBox('scn_' + i, '') : ''}<select class="rsel" name="rate_${i}" aria-label="第 ${i + 1} 張的內容分級">${rOpts('')}</select><details class="wsel"><summary>ft. 角色<span></span></summary>${charPick([], cid)}</details></div><button type="button" class="ib sm" data-brm aria-label="移除第 ${i + 1} 張" title="不要這張">${ic('x')}</button></div>`
+                (u, i) => `<div class="bitem" data-i="${i}"><img src="${u}" alt="第 ${i + 1} 張"><div class="bf">${dupAt[i] ? `<p class="note" style="margin:0;color:#b3261e">⚠ 已經在${esc(dupAt[i])}新增過了，不要的話按右邊的 ✕ 移除</p>` : ''}<div class="g2"><input name="artist_${i}" list="oc-artists" placeholder="繪師" aria-label="第 ${i + 1} 張的繪師">${typeof dtField === 'function' ? dtField('date_' + i, dates[i] || '', '日期，例如 2026-05', `aria-label="第 ${i + 1} 張的日期"`) : `<input name="date_${i}" value="${esc(dates[i] || '')}" placeholder="日期，例如 2026-05" aria-label="第 ${i + 1} 張的日期">`}</div><input name="link_${i}" placeholder="繪師連結 https://（選填）" aria-label="第 ${i + 1} 張的繪師連結"><input name="note_${i}" placeholder="備註（選填）" aria-label="第 ${i + 1} 張的備註">${window.scnBox && !inCol(t) ? scnBox('scn_' + i, '') : ''}<select class="rsel" name="rate_${i}" aria-label="第 ${i + 1} 張的內容分級">${rOpts('')}</select><details class="wsel"><summary>ft. 角色<span></span></summary>${charPick([], cid)}</details></div><button type="button" class="ib sm" data-brm aria-label="移除第 ${i + 1} 張" title="不要這張">${ic('x')}</button></div>`
             ).join('')}</div>`, onOk: f => {
                 const v = vals(f),
                 items = [];
@@ -3680,6 +3832,12 @@ async function galBatch(cid, tid, fs) {
     el.addEventListener(
         'click',
         e => {
+            if (e.target.closest('[data-rmdup]')) {
+                $$('.bitem', el).forEach(b => dupAt[b.dataset.i] && b.remove());
+                el.querySelector('.dupbar')?.remove();
+                upd();
+                return
+            }
             const rm = e.target.closest('[data-brm]');
             if (rm) {
                 rm.closest('.bitem').remove();
@@ -6049,7 +6207,9 @@ document.addEventListener(
         r = await readMany(fs, 2400, (u, f) => add.push({
             id: uid(),
             img: u
-        }));
+        }), true);
+        if (r.cancelled)
+            return;
         if (!add.length) {
             toast('沒有可以讀取的圖片');
             return
