@@ -3765,6 +3765,34 @@ main {
 @media(max-width:640px) {
     .tabs { height: var(--th); }
 }
+/* 作品集、角色、劇本、收藏的頁首：標題保持原本樣子，按鈕跟標題同一行（不佔高度、不換行），搜尋框固定在下一行 */
+html { scrollbar-gutter: stable; }
+.sec-h.phead { justify-content: flex-start; }
+.sec-h.phead>.row:not(.vbar) { flex: 1 1 0; min-width: 0; height: 0; flex-wrap: nowrap; justify-content: flex-end; gap: 6px; }
+.sec-h.phead>.row:not(.vbar) .btn { min-height: 34px; padding: 0 10px; font-size: 13px; }
+.sec-h.phead>.row:not(.vbar)>.csort, .sec-h.phead>.row:not(.vbar)>[data-act=colFilter] { order: 9; }
+.hicon { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 34px; height: 34px; padding: 0 4px; border: 0; border-radius: 8px; background: none; color: var(--ink); cursor: pointer; }
+.hicon svg.i { width: 20px; height: 20px; }
+.hicon.on, .hicon[aria-expanded=true] { color: var(--ac); }
+.sec-h.phead>.sbox, .sec-h.phead>.colsearch { order: 1; flex: 0 0 100%; max-width: 460px; margin-right: max(0px, calc(100% - 460px)); height: auto; }
+.sec-h.phead>.vbar { order: 2; flex: 0 0 100%; }
+.sec-h.phead>.vbar:empty { display: none; }
+.colsearch { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; cursor: text; }
+.colsearch:focus-within { border-color: var(--ac); box-shadow: 0 0 0 3px var(--acs); }
+.colsearch>svg.i { flex: none; color: var(--mut); }
+.sec-h.phead .colsearch input { flex: 1; min-width: 0; width: 100%; min-height: 34px; padding: 0 4px; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none; }
+@media(max-width:640px) { .sec-h.phead>.sbox, .sec-h.phead>.colsearch { max-width: none; margin-right: 0; } }
+/* 各頁標題旁的按鈕（新增角色、新增劇本、新增設定段落…）統一用同一個小尺寸，跟首頁分頁旁的新增按鈕一樣 */
+.sec-h .btn, .empty .btn, .set .btn.pri { min-height: 34px; padding: 0 10px; font-size: 13px; }
+/* 排序把手：去掉框，直接浮在卡片左上角（電腦、手機一致） */
+.wcard .cgrip, .ccard .cgrip { top: 6px; left: 6px; right: auto; border: 0; background: transparent; color: #fff; border-radius: 8px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
+.wcard .cgrip:hover, .ccard .cgrip:hover { background: rgba(0, 0, 0, .25); color: #fff; }
+.lrow .cgrip { border: 0; background: none; color: var(--mut); filter: none; }
+.lrow .cgrip:hover { background: var(--soft); color: var(--ink); }
+@media(min-width:641px) {
+    .wcard .cgrip, .ccard .cgrip { width: 28px; height: 28px; }
+    .wcard .cgrip svg.i, .ccard .cgrip svg.i { width: 16px; height: 16px; }
+}
 </style>
 </head>
 <body>

@@ -34,8 +34,8 @@
         isList = lay('collection') === 'list',
         filters = chips('類型', ft, uniq(all.flatMap(x => typesOf(x.type)))) + chips('狀態', fs, ST.filter(s => all.some(x => x.status === s))) + chips('標籤', fg, uniq(all.flatMap(x => x.tags))),
         n = [ft, fs, fg].filter(Boolean).length;
-        return `<section class="band"><div class="sec-h"><h2>收藏</h2><div class="row">${layBar('collection')}${E(`<button class="btn sm pri" data-act="colAdd">${ic('plus')}新增作品</button>`)}</div></div>
-<div class="colbar"><input type="search" id="colq" placeholder="搜尋作品名、作者、標籤、角色" aria-label="搜尋收藏">${filters ? `<button type="button" class="btn${n ? ' on' : ''}" data-act="colFilter" aria-controls="colfil" aria-expanded="${fopen}">篩選${n ? `（${n}）` : ''}</button>` : ''}</div>
+        return `<section class="band"><div class="sec-h phead"><h2>收藏</h2><div class="row">${filters ? `<button type="button" class="hicon${n ? ' on' : ''}" data-act="colFilter" aria-controls="colfil" aria-expanded="${fopen}" title="篩選" aria-label="篩選${n ? `（已選 ${n} 項）` : ''}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>${n ? `<small>${n}</small>` : ''}</button>` : ''}${E(`<button class="btn sm pri" data-act="colAdd">${ic('plus')}新增作品</button>`)}</div>
+<label class="colsearch">${ic('search')}<input type="search" id="colq" placeholder="搜尋作品名、作者、標籤、角色" aria-label="搜尋收藏"></label><div class="row vbar">${layBar('collection')}</div></div>
 <div id="colfil"${fopen ? '' : ' hidden'}>${filters}</div>
 ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="collection"${colsStyle('collection')}>${list.map(x => card(x, isList)).join('')}</div>` : empty(all.length ? '沒有符合的作品。' : '還沒有收藏的作品。')}</section>`
     }
@@ -333,7 +333,6 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
 /* 封面多半是直式圖，裁切時偏上，臉比較不會被切掉 */
 .cowork.whead .bg img{object-position:center 20%}.whead .sub{margin-bottom:8px}.whead p.comaker,.whead p.cometa{font-size:13px;line-height:1.6}
 .fchips.cofil{gap:5px;margin-bottom:6px}.fchips.cofil button{font-size:12px;line-height:1.4;padding:3px 10px;min-height:28px}
-.colbar{display:flex;gap:8px;margin-bottom:12px}.colbar input{flex:1}.colbar .btn{flex:none}.colbar .btn.on,.colbar .btn[aria-expanded=true]{border-color:var(--ink)}
 #colfil:not([hidden]){margin-bottom:14px}
 .fchips.cofil.cotypes{display:flex;flex-wrap:wrap;margin:6px 0 0}.cotypes button.on{background:var(--ink);color:var(--bg,#fff);border-color:var(--ink)}
 .coplay{display:flex;align-items:center;gap:12px;flex:1;min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer}
