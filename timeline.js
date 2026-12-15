@@ -92,6 +92,11 @@
     }
     const dshow = k => k.slice(0, 4) + (k.slice(4, 6) !== '00' ? '.' + (+k.slice(4,
     6)) : '') + (k.slice(6) !== '00' ? '.' + (+k.slice(6)) : '');
+    /* 劇本日期沒填時，用參加者（含 NPC）跑團紀錄的共同日期，不用 NPC 自己再填一次 */
+    const shared = id => {
+        const w = id && W(id);
+        return w && typeof scnShared === 'function' ? scnShared(w).date : (w && w.date || '')
+    };
     const scnDate = id => {
         const w = id && W(id);
         return w && w.date || ''
@@ -115,6 +120,7 @@
             seen.add(key);
             out.push({
                 kind,
+                fromScn: !!o.raw && kind === 'run' && !(o.x && o.x.date),
                 ...o
             })
         };
@@ -156,7 +162,7 @@
                     id: r.id,
                     x: r,
                     owner: c,
-                    raw: r.date || '',
+                    raw: r.date || shared(r.w),
                     title: (W(r.w)?.name) || r.name,
                     w: r.w,
                     rec: true
@@ -171,7 +177,7 @@
                     id: 'w' + w.id,
                     x: w,
                     owner: c,
-                    raw: w.date || '',
+                    raw: shared(w.id),
                     title: w.name,
                     w: w.id
                 })

@@ -420,6 +420,23 @@
             d.querySelector('summary span').textContent = n ? ' ' + n + ' 位' : ''
         }
     }
+    /* 新增 NPC：先放一顆「待建立」的標籤，按儲存才真的建立角色（取消就不會留下） */
+    function pickAddNpc(p, name) {
+        name = String(name || '').trim();
+        if (!p || !name)
+            return;
+        const c = [...p.querySelectorAll('.chip[data-npc]')].find(x => low(x.dataset.npc).trim() === low(name).trim());
+        if (!c) {
+            p.querySelector('.cpick').insertAdjacentHTML('afterbegin', `<button type="button" class="chip" data-npc="${esc(name)}" aria-pressed="true">${esc(name)}<small class="otag">NPC・新</small></button>`);
+            p.querySelector('.pnone')?.remove()
+        } else
+            c.setAttribute('aria-pressed', 'true');
+        const d = p.closest('details.wsel');
+        if (d) {
+            const n = pickedIds(d).length;
+            d.querySelector('summary span').textContent = n ? ' ' + n + ' 位' : ''
+        }
+    }
     function pickList(p) {
         const t = low(p.querySelector('.pq').value).trim(),
         box = p.querySelector('.plist');
@@ -430,9 +447,13 @@
         }
         const used = new Set([p.dataset.owner, ...pickedIds(p)]);
         const all = S.chars.filter(o => !used.has(o.id) && low(o.name).includes(t)).sort((a, b) => low(a.name).indexOf(t) - low(b.name).indexOf(t));
-        box.innerHTML = all.slice(0, 20).map(
+        /* 找不到想要的人：最後一列可以直接新增 NPC（已有同名角色就不顯示） */
+        const raw = p.querySelector('.pq').value.trim(),
+        has = S.chars.some(o => low(o.name).trim() === t) || [...p.querySelectorAll('.chip[data-npc]')].some(c => low(c.dataset.npc).trim() === t),
+        npc = has ? '' : `<button type="button" class="sopt" data-pnpc="${esc(raw)}"><span>新增 NPC：${esc(raw)}</span><em>＋ 新增</em></button>`;
+        box.innerHTML = (all.slice(0, 20).map(
             o => `<button type="button" class="sopt" data-padd="${o.id}"><span>${esc(o.name)}</span><em>＋ 新增</em></button>`
-        ).join('') + (all.length > 20 ? `<p class="sinfo">還有 ${all.length - 20} 個，多打一個字可以縮小範圍</p>` : '') || '<p class="sinfo">沒有符合的角色</p>';
+        ).join('') + (all.length > 20 ? `<p class="sinfo">還有 ${all.length - 20} 個，多打一個字可以縮小範圍</p>` : '') || '<p class="sinfo">沒有符合的角色</p>') + npc;
         box.hidden = false;
         box.scrollIntoView({
             block: 'nearest'
@@ -502,7 +523,31 @@
         }
     );
 
+    document.addEventListener(
+        'click',
+        e => {
+            const b = e.target.closest('[data-pnpc]');
+            if (!b)
+                return;
+            e.preventDefault();
+            const p = b.closest('.pick'),
+            q = p.querySelector('.pq');
+            pickAddNpc(p, b.dataset.pnpc);
+            q.value = '';
+            pickList(p);
+            q.focus({
+                preventScroll: true
+            })
+        }
+    );
+
     /* 劇本「選擇現有角色」：打名字 → 按新增 → 清空，接著打下一個 */
+    /* 標籤（別人／NPC）不算名字的一部分 */
+    const lname = b => {
+        const l = b.parentElement.cloneNode(true);
+        l.querySelectorAll('.otag').forEach(x => x.remove());
+        return l.textContent.trim()
+    };
     function castList(p) {
         const q = p.querySelector('.cq'),
         t = low(q.value).trim(),
@@ -513,15 +558,18 @@
             box.innerHTML = '';
             return
         }
-        const all = [...f.querySelectorAll('.checks input')].map(b => ({
+        const every = [...f.querySelectorAll('.checks input')].map(b => ({
             b,
-            name: b.parentElement.textContent.trim()
-        })).filter(x => low(x.name).includes(t)).sort(
+            name: lname(b)
+        })),
+        all = every.filter(x => low(x.name).includes(t)).sort(
             (a, b) => a.b.checked - b.b.checked || low(a.name).indexOf(t) - low(b.name).indexOf(t)
         );
-        box.innerHTML = all.slice(0, 20).map(
+        const raw = q.value.trim(),
+        npc = every.some(x => low(x.name).trim() === t) ? '' : `<button type="button" class="sopt" data-cnpc="${esc(raw)}"><span>新增 NPC：${esc(raw)}</span><em>＋ 新增</em></button>`;
+        box.innerHTML = (all.slice(0, 20).map(
             x => `<button type="button" class="sopt" data-cadd="${x.b.value}"${x.b.checked ? ' disabled' : ''}><span>${esc(x.name)}</span><em>${x.b.checked ? '已加入' : '＋ 新增'}</em></button>`
-        ).join('') + (all.length > 20 ? `<p class="sinfo">還有 ${all.length - 20} 個，多打一個字可以縮小範圍</p>` : '') || '<p class="sinfo">沒有符合的角色</p>';
+        ).join('') + (all.length > 20 ? `<p class="sinfo">還有 ${all.length - 20} 個，多打一個字可以縮小範圍</p>` : '') || '<p class="sinfo">沒有符合的角色</p>') + npc;
         box.hidden = false
     }
     document.addEventListener(
@@ -558,7 +606,33 @@
             box.checked = true;
             const sum = p.querySelector('.csum');
             sum.hidden = false;
-            sum.textContent = '已勾選「' + box.parentElement.textContent.trim() + '」，可以繼續輸入下一位';
+            sum.textContent = '已勾選「' + lname(box) + '」，可以繼續輸入下一位';
+            q.value = '';
+            castList(p);
+            q.focus({
+                preventScroll: true
+            })
+        }
+    );
+
+    document.addEventListener(
+        'click',
+        e => {
+            const b = e.target.closest('[data-cnpc]');
+            if (!b)
+                return;
+            e.preventDefault();
+            const p = b.closest('.castpick'),
+            q = p.querySelector('.cq'),
+            f = p.closest('form') || p.parentElement,
+            nq = f.querySelector('.nq');
+            if (!nq)
+                return;
+            nq.value = b.dataset.cnpc;
+            addNpcRow(nq);
+            const sum = p.querySelector('.csum');
+            sum.hidden = false;
+            sum.textContent = '已加入 NPC「' + b.dataset.cnpc + '」，可以繼續輸入下一位';
             q.value = '';
             castList(p);
             q.focus({
@@ -569,6 +643,7 @@
 
     window.SEARCH = {
         pickAdd,
+        pickAddNpc,
         box,
         findChars,
         findWorlds,

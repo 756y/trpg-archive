@@ -445,6 +445,38 @@
     );
     /* 新增角色：在標籤上方加上角色卡連結。點欄位標題切換「單個／多個」
        單個＝貼上就讀取、自動帶入名字；多個＝按儲存才讀取，只有標籤和劇本套用到全部 */
+    /* 重複檢查：同一份試算表（網址裡 /d/ 後面那串 ID）就是同一張角色卡，後面的 gid、usp 等參數都不看 */
+    const sheetRef = u => {
+        try {
+            const x = new URL(String(u || '').trim()),
+            m = x.pathname.match(/\/spreadsheets\/d\/([\w-]+)/);
+            return m ? {
+                id: m[1],
+                gid: x.searchParams.get('gid') || ''
+            } : null
+        } catch (e) {
+            return null
+        }
+    };
+    const sameSheet = (a, b) => !!a && !!b && a.id === b.id;
+    const existingSheets = () => {
+        const list = [];
+        S.chars.forEach(c => c.tabs.forEach(t => {
+            if (t.type === 'sheet')
+                (t.items || []).forEach(l => {
+                    const r = isSheetUrl(l.url) ? sheetRef(l.url) : null;
+                    if (r)
+                        list.push(Object.assign(r, {
+                            name: c.name || '（未命名）'
+                        }))
+                })
+        }));
+        return list
+    };
+    const dupOf = (u, list) => {
+        const r = sheetRef(u);
+        return r ? list.find(x => sameSheet(r, x)) : null
+    };
     const form0 = charForm;
     charForm = (c, wid) => {
         form0(c, wid);
@@ -490,6 +522,12 @@
             }
             if (!isSheetUrl(u)) {
                 st.textContent = HINT;
+                return
+            }
+            const have = dupOf(u, existingSheets());
+            if (have) {
+                st.textContent = '已經有這個角色了：' + have.name + '（不會重複新增，要新增請換別的連結）';
+                ok.disabled = true;
                 return
             }
             st.textContent = '讀取中…';
@@ -548,9 +586,34 @@
             }
         });
         async function addMany() {
-            const lines = linesOf(area.value);
-            if (!lines.length) {
+            const pasted = linesOf(area.value);
+            if (!pasted.length) {
                 toast('請貼上試算表連結');
+                return
+            }
+            /* 已經有的、或這次貼了兩次的，都不再新增 */
+            const have = existingSheets(),
+            kept = [],
+            lines = [],
+            dupNames = [];
+            pasted.forEach(u => {
+                const r = sheetRef(u),
+                h = dupOf(u, have);
+                if (h)
+                    dupNames.push(h.name);
+                else
+                    if (r && kept.some(x => sameSheet(r, x)))
+                        dupNames.push('（這次貼了兩次的連結）');
+                    else {
+                        if (r)
+                            kept.push(r);
+                        lines.push(u)
+                    }
+            });
+            const dupNote = dupNames.length ? '已略過 ' + dupNames.length + ' 個重複：' + dupNames.join('、') : '';
+            if (!lines.length) {
+                st.textContent = dupNote;
+                toast('這些角色都已經有了，沒有新增');
                 return
             }
             busy = true;
@@ -609,13 +672,13 @@
             busy = false;
             if (!failed.length) {
                 ov.close();
-                toast(`已新增 ${added} 個角色`);
+                toast(`已新增 ${added} 個角色` + (dupNames.length ? `，略過 ${dupNames.length} 個已存在的` : ''));
                 return
             }
             /* 失敗的留在框裡，修好權限後可以直接再按一次儲存 */
             area.readOnly = false;
             area.value = failed.map(f => f[0]).join('\n');
-            st.textContent = `已新增 ${added} 個，下面 ${failed.length} 個沒有成功：\n` + failed.map((f, i) => `${i + 1}. ${f[1]}`).join('\n');
+            st.textContent = (dupNote ? dupNote + '\n' : '') + `已新增 ${added} 個，下面 ${failed.length} 個沒有成功：\n` + failed.map((f, i) => `${i + 1}. ${f[1]}`).join('\n');
             ok.textContent = okText;
             ok.disabled = false
         }
@@ -1091,9 +1154,17 @@
     async function bulk() {
         if (BULK.run)
             return;
-        const list = S.chars.filter(c => c.tabs.some(t => t.type === 'sheet' && (t.items || []).some(l => isSheetUrl(l.url))));
-        if (!list.length) {
+        const all = S.chars.filter(c => c.tabs.some(t => t.type === 'sheet' && (t.items || []).some(l => isSheetUrl(l.url))));
+        if (!all.length) {
             toast('還沒有角色設定試算表連結');
+            return
+        }
+        /* 設定裡有填「我的 PL 名稱」才篩選（跟角色頁的篩選同一套規則）；沒填就全部更新。角色卡的 PL 欄是空的也會更新（看不出是誰的） */
+        const want = PLMINE.names(),
+        list = want.length ? all.filter(c => PLMINE.isMine(c)) : all,
+        skipped = all.length - list.length;
+        if (!list.length) {
+            toast('沒有角色的 PL 符合「' + want.join('、') + '」，請到設定檢查 PL 名稱');
             return
         }
         BULK.run = 1;
@@ -1127,7 +1198,7 @@
         BULK.run = 0;
         save();
         render();
-        toast('已檢查 ' + list.length + ' 張：新增劇本 ' + rc + ' 筆、技能有變化 ' + sk + ' 張' + (fail ? '、' + fail + ' 張讀取失敗' : ''))
+        toast('已檢查 ' + list.length + ' 張：新增劇本 ' + rc + ' 筆、技能有變化 ' + sk + ' 張' + (fail ? '、' + fail + ' 張讀取失敗' : '') + (skipped ? '；略過 ' + skipped + ' 張（PL 不在設定的名單內）' : ''))
     }
     document.addEventListener('click', e => {
         if (e.target.closest('[data-bulk]'))
@@ -1135,7 +1206,7 @@
     });
     if (window.CSORT) {
         const bar0 = CSORT.bar;
-        CSORT.bar = () => bar0() + (!EDIT ? '' : '<button type="button" class="btn sm" data-bulk="1"' + (BULK.run ? ' disabled' : '') + ' title="一張一張檢查試算表有沒有新劇本、技能變化">' + (BULK.run ? '檢查中 ' + BULK.done + '/' + BULK.total : '一鍵更新') + '</button>')
+        CSORT.bar = () => (!EDIT ? '' : '<button type="button" class="hicon" data-bulk="1"' + (BULK.run ? ' disabled' : '') + ' title="一鍵更新：一張一張檢查試算表有沒有新劇本、技能變化" aria-label="一鍵更新"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg>' + (BULK.run ? '<small>' + BULK.done + '/' + BULK.total + '</small>' : '') + '</button>') + bar0()
     }
 
     /* ===== 圖庫：日期選擇器、劇本搜尋、照片拍攝日期 ===== */

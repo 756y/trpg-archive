@@ -791,9 +791,11 @@ const layBar = k => E(
 const ccard = (c, sid, g) => CARD.ccard(c, sid, g), crow = (c, sid, g) => CARD.crow(c, sid, g);
 const charList = (cs, sid) => {
     const srt = !sid && window.CSORT,
-    list = srt ? CSORT.apply(cs) : cs,
+    list = srt ? CSORT.apply(window.CFILT ? CFILT.apply(cs) : cs) : cs,
     dr = !!srt && CSORT.canDrag(),
     at = dr ? ' data-sort="Char"' : '';
+    if (srt && !list.length && cs.length)
+        return empty('沒有符合篩選的角色，點上面的篩選圖示可以改成顯示全部。');
     return lay('chars') === 'list' ? `<div class="lrows" data-colgrid="chars"${colsStyle('chars')}${at}>${list.map(c => crow(c, sid || dr, dr)).join('')}</div>` : `<div class="cgrid" data-colgrid="chars"${colsStyle('chars')}${at}>${list.map(c => ccard(c, sid || dr, dr)).join('')}</div>`
 };
 const wrow = w => CARD.wrow(w);
@@ -809,15 +811,16 @@ function vHome() {
         return vGraphPage();
     const ws = S.worlds;
     return `<section class="hero"><h1>${ed('site:title', S.site.title)}</h1>${S.site.subtitle || EDIT ? `<p>${ed('site:subtitle',
-    S.site.subtitle)}</p>` : ''}<div class="stat"><div class="jmp" data-act="jump" data-to="home-worlds" role="link" tabindex="0"><b>${ws.length}</b>${ed('label:worldCount', L('worldCount'))}</div><div class="jmp" data-act="jump" data-to="home-chars" role="link" tabindex="0"><b>${S.chars.length}</b>${ed('label:charCount', L('charCount'))}</div></div>${S.sample && EDIT ? '<p class="smp">目前是範例內容。虛線框起來的文字都可以直接點開修改；卡片右上角的把手可以拖曳排序。</p>' : ''}</section><hr class="hr">
- <section class="band" id="home-chars"><div class="sec-h phead"><h2>${ed('label:chars', L('chars'))}</h2><div class="row">${E(`<button class="btn sm pri" data-act="addChar">${ic('plus')}新增角色</button>`)}${CSORT.bar()}</div><div class="row vbar">${layBar('chars')}</div></div>${S.chars.length ? charList(S.chars) : empty('還沒有角色。')}</section>
+    S.site.subtitle)}</p>` : ''}<div class="stat"><div class="jmp" data-act="jump" data-to="home-worlds" role="link" tabindex="0"><b>${ws.length}</b>${ed('label:worldCount', L('worldCount'))}</div><div class="jmp" data-act="jump" data-to="home-chars" role="link" tabindex="0"><b>${window.CFILT ? CFILT.apply(S.chars).length : S.chars.length}</b>${ed('label:charCount', L('charCount'))}</div></div>${S.sample && EDIT ? '<p class="smp">目前是範例內容。虛線框起來的文字都可以直接點開修改；卡片右上角的把手可以拖曳排序。</p>' : ''}</section><hr class="hr">
+ <section class="band" id="home-chars"><div class="sec-h phead"><h2>${ed('label:chars', L('chars'))}</h2><div class="row">${E(`<button class="btn sm pri" data-act="addChar">${ic('plus')}新增角色</button>`)}${CSORT.bar()}${window.CFILT ? CFILT.bar() : ''}</div><div class="row vbar">${layBar('chars')}</div></div>${S.chars.length ? charList(S.chars) : empty('還沒有角色。')}</section>
  <section class="band" id="home-worlds"><div class="sec-h phead"><h2>${ed('label:worlds', L('worlds'))}</h2><div class="row">${E(`<button class="btn sm pri" data-act="addWorld">${ic('plus')}新增劇本</button>`)}</div><div class="row vbar">${layBar('worlds')}</div></div>
  ${ws.length ? worldList(ws) : empty('還沒有劇本。', EDIT ? `<button class="btn sm pri" data-act="addWorld">${ic('plus')}建立第一個劇本</button>` : '')}</section>`
 }
 function vChars() {
-    const list = SEARCH.findChars(),
+    const found = SEARCH.findChars(),
+    list = window.CFILT ? CFILT.apply(found) : found,
     on = SEARCH.active('characters');
-    return `<section class="band"><div class="sec-h phead"><h2>${ed('label:chars', L('chars'))}</h2>${S.chars.length ? SEARCH.box('characters') : ''}<div class="row">${E(`<button class="btn sm pri" data-act="addChar">${ic('plus')}新增角色</button>`)}${CSORT.bar()}</div><div class="row vbar">${layBar('chars')}</div></div><div class="sres">${on ? `<p class="sinfo" role="status">找到 ${list.length} 位角色</p>` : ''}${list.length ? charList(list) : on ? empty('沒有符合的角色。') : empty('還沒有角色。', EDIT ? `<button class="btn sm pri" data-act="addChar">${ic('plus')}新增角色</button>` : '')}</div></section>`
+    return `<section class="band"><div class="sec-h phead"><h2>${ed('label:chars', L('chars'))}</h2>${S.chars.length ? SEARCH.box('characters') : ''}<div class="row">${E(`<button class="btn sm pri" data-act="addChar">${ic('plus')}新增角色</button>`)}${CSORT.bar()}${window.CFILT ? CFILT.bar() : ''}</div><div class="row vbar">${layBar('chars')}</div></div><div class="sres">${on ? `<p class="sinfo" role="status">找到 ${list.length} 位角色</p>` : ''}${found.length ? charList(found) : on ? empty('沒有符合的角色。') : empty('還沒有角色。', EDIT ? `<button class="btn sm pri" data-act="addChar">${ic('plus')}新增角色</button>` : '')}</div></section>`
 }
 function wcard(w) {
     return CARD.wcard(w)
@@ -938,14 +941,21 @@ function relEdges(items) {
     });
     return out
 }
+/* 設定關掉「顯示別人的角色」時，關係圖不畫別人的角色（全部都是別人的就照畫，免得空白） */
+const graphHide = c => S.site.graphOthers === false && !!window.PLMINE && PLMINE.names().length > 0 && !PLMINE.isMine(c);
+const isOther = c => !!window.PLMINE && PLMINE.names().length > 0 && !PLMINE.isMine(c);
 function graphData(w, cs) {
+    const kept = cs.filter(c => !graphHide(c));
+    if (kept.length)
+        cs = kept;
     const ids = new Set(cs.map(c => c.id)),
     all = w.id === 'all',
     items = [];
     cs.forEach(
         c => c.relations.forEach(
             r => {
-                if (!ids.has(r.to) || r.to === c.id || (!all && r.scn !== w.id))
+                /* 沒指定劇本的關係（在「全部關係」牽的）兩人都在這個劇本裡就也畫出來；指定了別的劇本才排除 */
+                if (!ids.has(r.to) || r.to === c.id || (!all && r.scn && r.scn !== w.id))
                     return;
                 items.push({ o: c.id, t: r.to, r })
             }
@@ -1519,7 +1529,7 @@ const relatedIds = id => new Set(
 function pickChip(o, ownerId, on) {
     const ow = (C(ownerId) || {}).worldId,
     w = o.worldId !== ow && wOf(o.worldId);
-    return `<button type="button" class="chip" data-cid="${o.id}" aria-pressed="${!!on}">${esc(o.name)}${w ? `<small>${esc(w.name)}</small>` : ''}</button>`
+    return `<button type="button" class="chip" data-cid="${o.id}" aria-pressed="${!!on}">${esc(o.name)}${otag(o)}${w ? `<small>${esc(w.name)}</small>` : ''}</button>`
 }
 function charPick(sel, ownerId) {
     const set = new Set(sel || []),
@@ -1532,7 +1542,9 @@ function charPick(sel, ownerId) {
 }
 /* 劇本勾選清單上面的篩選框 */
 const wFilter = () => `<input type="text" class="wq" placeholder="打字篩選劇本" aria-label="篩選劇本" autocomplete="off" spellcheck="false"><p class="note wsum" style="margin:6px 0" hidden></p>`;
-const pickedIds = root =>[...root.querySelectorAll('.chip[aria-pressed=true]')].map(b => b.dataset.cid);
+const pickedIds = root =>[...root.querySelectorAll('.chip[aria-pressed=true]')].map(b => b.dataset.cid || 'npc:' + b.dataset.npc);
+/* 存檔時才真的建立「新增 NPC」的角色，回傳角色 id 清單 */
+const pickedSave = root => [...new Set(pickedIds(root).map(id => String(id).startsWith('npc:') ? (quickNpc(String(id).slice(4)) || {}).id : id).filter(Boolean))];
 document.addEventListener(
     'click',
     e => {
@@ -1767,11 +1779,12 @@ function vSettings() {
  <div class="fl"><span>主題</span><div class="seg">${[['auto', '跟隨系統'], ['light', '淺色'], ['dark', '深色']].map(
         ([k, l]) => `<button class="${s.theme === k ? 'on' : ''}" data-act="theme" data-v="${k}">${l}</button>`
     ).join('')}</div></div>
- <div class="fl"><span>關係圖</span><label class="ck"><input type="checkbox" data-gav ${s.graphAvatar === false ? '' : 'checked'}>顯示角色頭像</label></div>
+ <div class="fl"><span>關係圖</span><div class="row"><label class="ck"><input type="checkbox" data-gav ${s.graphAvatar === false ? '' : 'checked'}>顯示角色頭像</label><label class="ck"><input type="checkbox" data-gox ${s.graphOthers === false ? '' : 'checked'}>顯示別人的角色（含 NPC）</label></div><small>別人的角色會用虛線外框標示；要先在下面設定「我的 PL 名稱」才分得出來。</small></div>
  <div class="fl"><span>頂列分頁</span><div class="row">${NAV.map(
         ([k, l]) => `<label class="ck"><input type="checkbox" data-nav="${k}" ${(s.hideNav || []).includes(k) ? '' : 'checked'}>${esc(L(l))}</label>`
     ).join('')}</div><small>取消勾選的分頁不會顯示在頂列（至少要留一個）。</small></div>
  <div class="demo"><span class="btn pri">主要按鈕</span><span class="tag acc">標籤</span><span class="ln">連結文字</span><span class="note" style="margin:0">預覽重點色</span></div></section>
+ <section><h2>我的 PL</h2><label class="fl"><span>我的 PL 名稱</span><input value="${esc(s.bulkPl || '')}" data-in="site" data-k="bulkPl" placeholder="例如：小明, 阿明（留空＝不分，全部都算我的）" autocomplete="off"><small>角色卡的 PL 欄包含這些名字，就是我的角色（PL 欄空白也算我的），可用逗號隔開多個。一鍵更新只更新我的角色；角色頁會多一顆篩選鈕，可以切換看我的／別人的。留空就不分，全部更新、全部顯示。</small></label></section>
  ${CARD.panel()}
  <section>${fold(
         'labels',
@@ -1948,7 +1961,7 @@ function Graph(host, g, o) {
                 const p = P(n.id),
                 ctr = n.id === center;
                 const body = av ? `<circle class="nb" r="${r.toFixed(1)}"/>${n.avatar ? `<image href="${esc(U(n.avatar))}" x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#cp-${dom})"/>` : `<text class="ni" y="${(r * .33).toFixed(1)}" style="font-size:${(r * .9).toFixed(0)}px">${esc(first(n.name))}</text>`}` : `<circle r="18" fill="transparent"/><circle class="gd" r="${(ctr ? r * 1.7 : r).toFixed(1)}"/>`;
-                return `<g class="nd${ctr ? ' ctr' : ''}" data-n="${n.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" tabindex="0" role="link" aria-label="${esc(n.name)}">${body}${showNl ? `<text class="nl" y="${(r + (av ? 15 * fz : ctr ? 22 : 17)).toFixed(1)}" style="font-size:${(12 * fz).toFixed(1)}px">${esc(n.name)}</text>` : ''}</g>`
+                return `<g class="nd${ctr ? ' ctr' : ''}${isOther(n) ? ' oth' : ''}" data-n="${n.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" tabindex="0" role="link" aria-label="${esc(n.name)}">${body}${isOther(n) ? `<circle class="nrg" r="${((av ? r : (ctr ? r * 1.7 : r)) + 3).toFixed(1)}"/>` : ''}${showNl ? `<text class="nl" y="${(r + (av ? 15 * fz : ctr ? 22 : 17)).toFixed(1)}" style="font-size:${(12 * fz).toFixed(1)}px">${esc(n.name)}</text>` : ''}</g>`
             }
         ).join('') + '</g>';
         svg.innerHTML = s
@@ -2523,6 +2536,83 @@ function blankChar() {
         })) : []
     }
 }
+/* 快速新增 NPC：只填名字，PL 自動填 NPC。同名的角色已經有就直接用他，不重複建立 */
+function quickNpc(name) {
+    name = String(name || '').trim();
+    if (!name)
+        return null;
+    const key = x => String(x || '').normalize('NFKC').toLowerCase().trim(),
+    had = S.chars.find(x => key(x.name) === key(name));
+    if (had)
+        return had;
+    const c = blankChar();
+    Object.assign(c, {
+        name,
+        subtitle: '',
+        avatar: '',
+        tags: []
+    });
+    const f = c.fields.find(f => String(f.label || '').replace(/[.．\s　]/g, '').toUpperCase() === 'PL');
+    if (f)
+        f.value = 'NPC';
+    else
+        c.fields.unshift({
+            id: uid(),
+            label: 'PL',
+            value: 'NPC',
+            long: false
+        });
+    S.chars.push(c);
+    return c
+}
+/* 別人的角色（含 NPC）在選單裡的小標籤，選角色時「我的」排前面 */
+function otag(c) {
+    const t = window.PLMINE ? PLMINE.tag(c) : '';
+    return t ? `<small class="otag">${t}</small>` : ''
+}
+function castChars() {
+    return window.PLMINE ? [...S.chars].sort((a, b) => !PLMINE.tag(a) === !PLMINE.tag(b) ? 0 : PLMINE.tag(a) ? 1 : -1) : S.chars
+}
+const npcAddBox = () => `<div class="npcadd"><input type="text" class="nq" placeholder="找不到？輸入名字新增 NPC" aria-label="新增 NPC 的名字" autocomplete="off" spellcheck="false"><button type="button" class="btn sm" data-npcadd>新增</button></div>`;
+/* 劇本「選擇參加角色」視窗：先放進清單，按確定才真的建立（取消就不會留下多餘的角色） */
+let NPCSEQ = 0;
+function addNpcRow(input) {
+    const m = input.closest('.md') || document,
+    name = input.value.trim(),
+    box = m.querySelector('.checks');
+    if (!name) {
+        toast('請輸入 NPC 的名字');
+        return
+    }
+    if (!box)
+        return;
+    const had = [...box.querySelectorAll('input[data-npc]')].find(x => x.dataset.npc.toLowerCase() === name.toLowerCase());
+    if (had)
+        had.checked = true;
+    else {
+        const lab = document.createElement('label');
+        lab.innerHTML = `<input type="checkbox" value="npc:${++NPCSEQ}" data-npc="${esc(name)}" checked>${esc(name)}<small class="otag">NPC・新</small>`;
+        box.prepend(lab)
+    }
+    input.value = ''
+}
+document.addEventListener(
+    'click',
+    e => {
+        const b = e.target.closest('[data-npcadd]');
+        if (b)
+            addNpcRow(b.parentElement.querySelector('.nq'))
+    }
+);
+document.addEventListener(
+    'keydown',
+    e => {
+        if (e.key === 'Enter' && e.target.matches && e.target.matches('.nq')) {
+            e.preventDefault();
+            addNpcRow(e.target)
+        }
+    }
+);
 const splitTags = v => String(v || '').split(/[,，、]/).map(s => s.trim()).filter(Boolean);
 function charForm(c, wid) {
     const n = !c,
@@ -2791,7 +2881,7 @@ function galForm(cid, tid, gid) {
                     date: v.date.trim(),
                     link: safeUrl(v.link),
                     note: v.note.trim(),
-                    with: pickedIds(f),
+                    with: pickedSave(f),
                     rate: RATES[v.rate] ? v.rate : ''
                 };
                 if (v.link.trim() && !d.link) {
@@ -2827,7 +2917,7 @@ function artForm(cid, tid, aid) {
                     date: v.date.trim(),
                     cover: v.cover,
                     body: v.body,
-                    with: pickedIds(f),
+                    with: pickedSave(f),
                     rate: RATES[v.rate] ? v.rate : '',
                     ...artOf(v, 'cover')
                 };
@@ -2860,11 +2950,9 @@ function relForm(cid, rid, wid) {
     const c = C(cid),
     r = rid ? c.relations.find(x => x.id === rid) : null;
     const others = S.chars.filter(o => o.id !== cid);
-    if (!others.length) {
-        toast('還沒有其他角色可以建立關係');
-        return
-    }
-    const groups = [['角色', others]].filter(g => g[1].length);
+    const mineL = others.filter(o => !PLMINE.tag(o)),
+    otherL = others.filter(o => PLMINE.tag(o));
+    const groups = (otherL.length ? [['我的角色', mineL], ['別人的角色（含 NPC）', otherL]] : [['角色', others]]).filter(g => g[1].length);
     modal(
         {
             title: r ? '編輯關係' : '新增關係',
@@ -2875,10 +2963,18 @@ function relForm(cid, rid, wid) {
                         o => `<option value="${o.id}" ${r && r.to === o.id ? 'selected' : ''}>${esc(o.name)}</option>`
                     ).join('')}</optgroup>`
                 ).join('')}</select>`
-            ) + fld(`關係名稱（${esc(c.name)}眼中）`, inp('label', r?.label || '', '例如：青梅竹馬、宿敵、師徒')) + `<label class="ck"><input type="checkbox" name="mutual" ${r?.mutual ? 'checked' : ''}>雙向（對方也這樣稱呼這段關係，名稱一樣）</label><div data-rl ${r?.mutual ? 'hidden' : ''}>${fld('對方眼中的名稱', inp('rlabel', r?.rlabel || '', '不填＝單向，只有你看他'))}</div>` + fld(`${esc(c.name)}的想法`, ta('note', r?.note || '', 3)) + fld('對方的想法', ta('rnote', r?.rnote || '', 3), '兩邊的想法各自保存，不會被「雙向」蓋掉'), onOk: f => {
+            ) + fld('或新增 NPC', inp('npc', '', '只填名字'), '填了就會建立一位 NPC 當作對象（PL 自動填 NPC），上面的選擇會被忽略；已有同名角色就直接用他') + fld(`關係名稱（${esc(c.name)}眼中）`, inp('label', r?.label || '', '例如：青梅竹馬、宿敵、師徒')) + `<label class="ck"><input type="checkbox" name="mutual" ${r?.mutual ? 'checked' : ''}>雙向（對方也這樣稱呼這段關係，名稱一樣）</label><div data-rl ${r?.mutual ? 'hidden' : ''}>${fld('對方眼中的名稱', inp('rlabel', r?.rlabel || '', '不填＝單向，只有你看他'))}</div>` + fld(`${esc(c.name)}的想法`, ta('note', r?.note || '', 3)) + fld('對方的想法', ta('rnote', r?.rnote || '', 3), '兩邊的想法各自保存，不會被「雙向」蓋掉'), onOk: f => {
                 const v = vals(f);
                 if (!need(v.label, '請填寫關係'))
                     return false;
+                if (!need(v.to || (v.npc || '').trim(), '請選擇對象，或填 NPC 的名字'))
+                    return false;
+                if ((v.npc || '').trim())
+                    v.to = quickNpc(v.npc).id;
+                if (v.to === cid) {
+                    toast('對象不能是自己');
+                    return false
+                }
                 if (v.scn) {
                     setCast(W(v.scn), cid, true);
                     setCast(W(v.scn), v.to, true)
@@ -3813,7 +3909,7 @@ async function galBatch(cid, tid, fs) {
                                 link,
                                 note: (v['note_' + i] || '').trim(),
                                 scn: v['scn_' + i] || '',
-                                with: pickedIds(b),
+                                with: pickedSave(b),
                                 rate: RATES[v['rate_' + i]] ? v['rate_' + i] : ''
                             }
                         )
@@ -3944,6 +4040,10 @@ async function galBatch(cid, tid, fs) {
                         b => {
                             const p = b.querySelector('.pick');
                             ids.forEach(id => {
+                                if (String(id).startsWith('npc:')) {
+                                    SEARCH.pickAddNpc(p, String(id).slice(4));
+                                    return
+                                }
                                 const chip = p.querySelector(`.chip[data-cid="${id}"]`);
                                 if (chip)
                                     chip.setAttribute('aria-pressed', 'true');
@@ -5389,11 +5489,24 @@ function scnKey(v) {
     m = /(?:^|\D)(\d{4})(?:\D|$)/.exec(t);
     return m && +m[1] > 1900 && +m[1] < 2200 ? m[1] + '0000' : ''
 }
+/* 同一個劇本大家是同一天跑的：劇本自己的日期，沒有就用參加者（含 NPC）跑團紀錄裡最常出現的日期，KP 同理 */
+function scnShared(w) {
+    const pick = arr => {
+        const m = new Map();
+        arr.filter(Boolean).forEach(v => m.set(v, (m.get(v) || 0) + 1));
+        return [...m].sort((a, b) => b[1] - a[1])[0]?.[0] || ''
+    };
+    const recs = S.chars.flatMap(c => (c.records || []).filter(r => r.w === w.id));
+    return { date: w.date || pick(recs.map(r => r.date)), kp: pick(recs.map(r => r.kp)) }
+}
 function scnTimeline(list) {
     /* 一筆 = 某個角色在某天跑過某個劇本；兩個角色跑同一個本就會出現兩次。
        日期優先用角色自己的跑團紀錄（c.records），沒有紀錄的才退回劇本本身的日期 */
     const ok = new Set(list.map(w => w.id)), rows = [];
     S.chars.forEach(c => {
+        /* NPC 本來就屬於劇本，不在時間線上另外列出 */
+        if (window.PLMINE && PLMINE.tag(c) === 'NPC')
+            return;
         const recs = c.records || [];
         recs.forEach(r => {
             const w = r.w ? W(r.w) : null;
@@ -5401,20 +5514,33 @@ function scnTimeline(list) {
                 return;
             if (!w && SEARCH.active('scenarios'))
                 return;
-            rows.push({ c, w, name: w ? w.name : r.name || '未命名劇本', raw: r.date || '', kp: r.kp || '' })
+            rows.push({ c, w, name: w ? w.name : r.name || '未命名劇本', raw: r.date || (w ? scnShared(w).date : ''), kp: r.kp || (w ? scnShared(w).kp : '') })
         });
         scnsOf(c).forEach(w => {
             if (ok.has(w.id) && !recs.some(r => r.w === w.id))
-                rows.push({ c, w, name: w.name, raw: w.date || '', kp: '' })
+                rows.push({ c, w, name: w.name, raw: scnShared(w).date, kp: scnShared(w).kp })
         })
     });
-    rows.forEach((r, i) => {
-        r.i = i;
-        r.k = scnKey(r.raw)
+    rows.forEach(r => r.k = scnKey(r.raw));
+    /* 同一個劇本、同一天只留一筆，參加的角色（我的、別人的、NPC）全部列在同一筆底下 */
+    const merged = new Map();
+    rows.forEach(r => {
+        const key = (r.w ? 'w' + r.w.id : 'n' + r.name) + '|' + (r.k || r.raw);
+        const m = merged.get(key);
+        if (!m)
+            merged.set(key, Object.assign(r, { cs: [r.c] }));
+        else {
+            if (!m.cs.includes(r.c))
+                m.cs.push(r.c);
+            if (!m.kp && r.kp)
+                m.kp = r.kp
+        }
     });
+    rows.splice(0, rows.length, ...merged.values());
+    rows.forEach((r, i) => r.i = i);
     const dated = rows.filter(r => r.k).sort((a, b) => a.k < b.k ? 1 : a.k > b.k ? -1 : a.i - b.i);
     const none = rows.filter(r => !r.k);
-    const item = r => `<li class="stl-i"><div class="stl-a">${r.w && r.w.cover ? `<a class="stl-c" href="#w-${r.w.id}"><img src="${esc(U(r.w.cover))}" alt="" loading="lazy"></a>` : ''}<span class="stl-t"><small>${r.raw ? esc(r.raw) : '未填日期'}${r.kp ? ' · KP：' + esc(r.kp) : ''}</small><b>${r.w ? `<a href="#w-${r.w.id}">${esc(r.name)}</a>` : esc(r.name)}</b><em><a href="#c-${r.c.id}">${esc(r.c.name)}</a></em></span></div></li>`;
+    const item = r => `<li class="stl-i"><div class="stl-a">${r.w && r.w.cover ? `<a class="stl-c" href="#w-${r.w.id}"><img src="${esc(U(r.w.cover))}" alt="" loading="lazy"></a>` : ''}<span class="stl-t"><small>${r.raw ? esc(r.raw) : '未填日期'}${r.kp ? ' · KP：' + esc(r.kp) : ''}</small><b>${r.w ? `<a href="#w-${r.w.id}">${esc(r.name)}</a>` : esc(r.name)}</b><em>${r.cs.map(c => `<a href="#c-${c.id}">${esc(c.name)}</a>${window.PLMINE && PLMINE.tag(c) ? `<small>（${PLMINE.tag(c)}）</small>` : ''}`).join('、')}</em></span></div></li>`;
     const cnt = n => `<span class="stl-n">${n} 個本</span>`;
     /* 跟角色「創作紀錄」一樣：年份一行、底下一條橫線，線下面才是跑本記錄（時間軸）。沒填日期的放最上面 */
     let h = '';
@@ -5478,7 +5604,7 @@ function relPreview(c, list) {
     nodes = [c];
     list.forEach(
         ({ a, r, o }) => {
-            if (o.id === c.id)
+            if (o.id === c.id || graphHide(o))
                 return;
             if (!nodes.includes(o))
                 nodes.push(o);
@@ -6068,12 +6194,20 @@ document.addEventListener(
                 modal(
                     {
                         title: '選擇參加角色',
-                        body: S.chars.length ? `<div class="pick castpick"><input type="text" class="cq" placeholder="打名字找角色" aria-label="打名字找角色" autocomplete="off" spellcheck="false"><div class="plist" hidden></div><p class="note csum" role="status" style="margin:0" hidden></p></div><div class="checks">${S.chars.map(
-                            c => `<label><input type="checkbox" value="${c.id}" ${(w.cast || []).includes(c.id) ? 'checked' : ''}>${esc(c.name)}</label>`
-                        ).join('')}</div>` : '<p>還沒有角色。</p>',
+                        body: S.chars.length ? `<div class="pick castpick"><input type="text" class="cq" placeholder="打名字找角色" aria-label="打名字找角色" autocomplete="off" spellcheck="false"><div class="plist" hidden></div><p class="note csum" role="status" style="margin:0" hidden></p></div>${npcAddBox()}<div class="checks">${castChars().map(
+                            c => `<label><input type="checkbox" value="${c.id}" ${(w.cast || []).includes(c.id) ? 'checked' : ''}>${esc(c.name)}${otag(c)}</label>`
+                        ).join('')}</div>` : npcAddBox() + '<div class="checks"></div>',
                         onOk: f => {
                             f.querySelectorAll('input[type=checkbox]').forEach(
                                 b => {
+                                    if (b.dataset.npc) {
+                                        if (b.checked) {
+                                            const n = quickNpc(b.dataset.npc);
+                                            if (n)
+                                                setCast(w, n.id, true)
+                                        }
+                                        return
+                                    }
                                     if (b.checked !== (w.cast || []).includes(b.value))
                                         setCast(w,
                                         b.value,
@@ -6675,6 +6809,138 @@ document.addEventListener(
         apply,
         canDrag
     };
+})();
+/* ========== 角色篩選：我的／別人的（角色卡的 PL 欄 vs. 設定的「我的 PL 名稱」S.site.bulkPl） ========== */
+(() => {
+    const low = s => String(s || '').normalize('NFKC').toLowerCase().trim();
+    const names = () => String(S.site.bulkPl || '').split(/[,，、;；\n]/).map(low).filter(Boolean);
+    const plOf = c => {
+        const f = (c.fields || []).find(f => String(f.label || '').replace(/[.．\s　]/g, '').toUpperCase() === 'PL');
+        return f ? low(f.value) : ''
+    };
+    /* 沒設定名稱＝不分；PL 欄空白＝看不出是誰的，算我的 */
+    const isMine = (c, want = names()) => !want.length || !plOf(c) || want.some(n => plOf(c).includes(n));
+    /* 編輯時選的會存起來（訪客也看得到）；瀏覽時自己選的只在這次有效 */
+    let VIEW = null,
+    OPEN = false;
+    const rawOf = c => {
+        const f = (c.fields || []).find(f => String(f.label || '').replace(/[.．\s　]/g, '').toUpperCase() === 'PL');
+        return f ? String(f.value || '').trim() : ''
+    };
+    const cur = () => {
+        const v = VIEW || S.site.charFilter;
+        return v === 'others' || v === 'npc' || v === 'all' ? v : 'mine'
+    };
+    /* 別人的 PL 名單（不含我、不含 NPC）；取消勾選的存在 off，預設全部勾選 */
+    const others = () => {
+        const want = names(), seen = new Map();
+        if (want.length)
+            S.chars.forEach(c => {
+                const r = rawOf(c);
+                if (r && !isMine(c, want) && low(r) !== 'npc' && !seen.has(low(r)))
+                    seen.set(low(r), r)
+            });
+        return [...seen]
+    };
+    const offSet = () => new Set((VIEW !== null ? VOFF : S.site.charFilterOff || []).map(low));
+    let VOFF = [];
+    function apply(list) {
+        const want = names(),
+        m = cur();
+        if (!want.length || m === 'all')
+            return list;
+        if (m === 'mine')
+            return list.filter(c => isMine(c, want));
+        if (m === 'npc')
+            return list.filter(c => !isMine(c, want) && plOf(c) === 'npc');
+        const off = offSet();
+        return list.filter(c => !isMine(c, want) && plOf(c) !== 'npc' && !off.has(plOf(c)))
+    }
+    function bar() {
+        if (!names().length)
+            return '';
+        const m = cur(), off = offSet();
+        const sub = m === 'others' ? `<div class="csub">${others().map(([k, r]) => `<label class="ck"><input type="checkbox" data-cfilt="pl" data-v="${esc(k)}"${off.has(k) ? '' : ' checked'}>${esc(r)}</label>`).join('') || '<p class="csn">目前沒有其他 PL 的角色</p>'}</div>` : '';
+        return `<div class="fsort"><button type="button" class="hicon${m !== 'all' ? ' on' : ''}" data-cfilt="toggle" aria-haspopup="true" aria-expanded="${OPEN}" title="篩選" aria-label="篩選${m !== 'all' ? '（已選 1 項）' : ''}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8.5V20l-4-2v-4.5z"/></svg>${m !== 'all' ? '<small>1</small>' : ''}</button>
+ <div class="fsm" role="menu"${OPEN ? '' : ' hidden'}><p class="csh">顯示哪些角色</p>${[['mine', '我的角色'], ['others', '別人的角色'], ['npc', 'NPC'], ['all', '全部']].map(
+            ([k, l]) => `<button type="button" role="menuitemradio" aria-checked="${k === m}" data-cfilt="set" data-v="${k}">${l}</button>${k === 'others' ? sub : ''}`
+        ).join('')}</div></div>`
+    }
+    const close = () => {
+        OPEN = false;
+        $$('.fsm', app).forEach(m => m.hidden = true);
+        $$('[data-cfilt=toggle]', app).forEach(x => x.setAttribute('aria-expanded', 'false'))
+    };
+    document.addEventListener(
+        'click',
+        e => {
+            const b = e.target.closest('[data-cfilt]');
+            if (!b) {
+                if (OPEN && !e.target.closest('.fsort'))
+                    close();
+                return
+            }
+            if (b.dataset.cfilt === 'pl') {
+                const k = b.dataset.v, off = new Set(offSet());
+                b.checked ? off.delete(k) : off.add(k);
+                if (EDIT) {
+                    S.site.charFilterOff = [...off];
+                    save()
+                } else {
+                    VOFF = [...off];
+                    VIEW = cur()
+                }
+                render();
+                return
+            }
+            if (b.dataset.cfilt === 'toggle') {
+                OPEN = !OPEN;
+                $$('.fsm', app).forEach(m => m.hidden = !OPEN);
+                $$('[data-cfilt=toggle]', app).forEach(x => x.setAttribute('aria-expanded', String(OPEN)))
+            } else {
+                const v = b.dataset.v;
+                if (EDIT) {
+                    S.site.charFilter = v;
+                    VIEW = null;
+                    save()
+                } else {
+                    if (VIEW === null)
+                        VOFF = [...(S.site.charFilterOff || [])];
+                    VIEW = v
+                }
+                OPEN = v === 'others';
+                render()
+            }
+        }
+    );
+    document.addEventListener(
+        'keydown',
+        e => {
+            if (e.key === 'Escape' && OPEN)
+                close()
+        }
+    );
+    window.CFILT = {
+        bar,
+        apply
+    };
+    window.PLMINE = {
+        names,
+        isMine: c => isMine(c),
+        /* 我的＝''；PL 填 NPC＝'NPC'；其他人的角色＝'別人'（沒設定我的 PL 名稱時都是''） */
+        tag: c => isMine(c) ? '' : (plOf(c) === 'npc' ? 'NPC' : '別人')
+    };
+    document.addEventListener(
+        'change',
+        e => {
+            const t = e.target;
+            if (t.dataset && t.dataset.gox !== undefined) {
+                S.site.graphOthers = t.checked;
+                save();
+                render()
+            }
+        }
+    );
 })();
 /* ========== 角色 IF 線（分支樹，只在角色頁） ========== */
 TYPES.ifline = { name: 'IF 線', label: 'IF 線分支樹' };
