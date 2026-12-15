@@ -2516,10 +2516,7 @@ function blankChar() {
     const layout = S.defaultTabs && S.defaultTabs.length ? S.defaultTabs : DEF_TABS.map(type => ({
         type,
         name: TYPES[type].name
-    })).concat({
-        type: 'ifline',
-        name: 'IF 線'
-    });
+}));
     const t = S.templates[0];
     return {
         id: uid(),
@@ -6947,17 +6944,24 @@ TYPES.ifline = { name: 'IF 線', label: 'IF 線分支樹' };
 const normIf = norm;
 norm = d => {
     const o = normIf(d);
-    o.chars.forEach(c => {
-        if (c.ifInit)
+    const isNpc = c => {
+        const f = (c.fields || []).find(f => String(f.label || '').replace(/[.．\s　]/g, '').toUpperCase() === 'PL');
+        return !!f && String(f.value || '').normalize('NFKC').trim().toLowerCase() === 'npc'
+    };
+    /* IF 線預設不放：把還沒有任何分支的 IF 線分類拿掉（一次性，之後想要的自己新增）；已經有分支的不動。角色與收藏都處理 */
+    [...o.chars, ...(Array.isArray(o.col) ? o.col : [])].forEach(c => {
+        if (!Array.isArray(c.tabs))
             return;
-        c.ifInit = 1;
-        if (c.tabs.some(t => t.type === 'ifline'))
-            return;
-        const old = c.tabs.find(t => t.type === 'articles' && t.name === 'IF 線');
-        if (old && !old.items.length && !String(old.body || '').trim())
-            old.type = 'ifline';
-        else
-            c.tabs.push(newTab('ifline', old ? 'IF 分支' : 'IF 線'));
+        if (!c.ifOff) {
+            c.ifOff = 1;
+            c.ifInit = 1;
+            c.tabs = c.tabs.filter(t => t.type !== 'ifline' || (t.items || []).length);
+        }
+        /* NPC 不需要自己的跑團影片分類（劇本頁會集中收有選該劇本的影片）；已經放了影片的不動 */
+        if (!c.npcVid && isNpc(c)) {
+            c.npcVid = 1;
+            c.tabs = c.tabs.filter(t => t.type !== 'video' || (t.items || []).length)
+        }
     });
     return o
 };
