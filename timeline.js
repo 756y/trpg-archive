@@ -200,8 +200,9 @@
 .ev .feel b{display:block;font-size:12px;color:var(--mut);font-weight:500;margin-bottom:2px}
 .ev .eh .ctl{flex:none}
 .tl[data-sort="Life"] .ev{padding-bottom:0}
-.tl[data-sort="Life"] .ev .hd{display:flex;align-items:center;gap:8px;min-height:32px}
-.tl[data-sort="Life"] .ev .hd .dt{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0;margin:0}
+.tl[data-sort="Life"] .ev .hd{display:flex;align-items:flex-start;gap:8px;min-height:32px}
+.tl[data-sort="Life"] .ev .hd .dt{display:flex;align-items:baseline;gap:0 8px;flex-wrap:wrap;min-width:0;margin:0;line-height:32px}
+.tl[data-sort="Life"] .ev>.dot{top:16px;margin:0;transform:translateY(-50%)}
 .tl[data-sort="Life"] .ev .hd .ctl{margin-left:auto;flex:none;display:inline-flex;align-items:center}
 .tl[data-sort="Life"] .ev .hd .ib{width:32px;height:32px}
 .tl[data-sort="Life"] .ev .sdt{display:inline;margin:0}
@@ -210,11 +211,6 @@
 .tl[data-sort="Life"] .ev .feel{margin-top:6px;padding:2px 0 2px 10px}
 .tl[data-sort="Life"] .ev .feel b{display:block;margin:0 0 2px;font-weight:400}
 .tl[data-sort="Life"] .ev .ft{margin-top:8px}
-.tl[data-sort="Life"] .ev .ft .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0}
-.tl[data-sort="Life"] .ev .ft .chip{height:30px;min-height:0;padding:0 10px 0 3px;gap:6px;font-size:13px}
-.tl[data-sort="Life"] .ev .ft .chip .a{width:24px;height:24px;flex:none}
-.tl[data-sort="Life"] .ev .ft .chip .a img{width:100%;height:100%;object-fit:cover}
-.tl[data-sort="Life"] .ev .ft .chip small{font-size:11px}
 .tl[data-sort="Life"] .ev .ft .path{display:block;margin:0 0 6px;font-size:12px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
 .tl[data-sort="Life"] .ev+.ev{margin-top:16px}
 .wk{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}

@@ -922,12 +922,15 @@ function timeline(w, cid, t) {
         `<button class="btn sm pri" data-act="addEv" data-p="${w.id}" data-c="${cid || ''}">${ic('plus')}新增事件</button>`
     )}</div>${cid ? `<p class="note">來自「${esc(w.name)}」的時間線，只顯示和這個角色有關的事件。</p>` : ''}${filt}
  ${evs.length ? `<ol class="tl" data-sort="Ev" data-p="${w.id}">${evs.map(
-        e => `<li class="ev" data-sid="${e.id}"><span class="dot"></span><div class="dt">${esc(e.date)}</div><div class="bd"><div class="eh"><h3>${esc(e.title)}</h3>${E(ctl('Ev', w.id, e.id))}</div>${e.desc ? `<div class="prose">${fmt(e.desc)}</div>` : ''}${chipsOf(e.chars.map(C).filter(Boolean))}</div></li>`
+        e => `<li class="ev" data-sid="${e.id}"><span class="dot"></span><div class="dt">${esc(e.date)}</div><div class="bd"><div class="eh"><h3>${esc(e.title)}</h3>${E(ctl('Ev', w.id, e.id))}</div>${e.desc ? `<div class="prose">${fmt(e.desc)}</div>` : ''}${chipsOf(e.chars.map(C).filter(Boolean), e)}</div></li>`
     ).join('')}</ol>` : empty(cid ? '這個角色還沒有相關事件。' : '還沒有事件。')}`
 }
-const chipsOf = list => list.length ? `<div class="chips">${list.map(
-    c => `<a class="chip" href="#c-${c.id}"><span class="a">${pic(c.avatar,
-    c.name)}</span>${esc(c.name)}</a>`
+const chipsOf = (list, ev) => list.length ? `<div class="chips">${list.map(
+    c => {
+        const age = ev && ev.per && ev.per[c.id] && ev.per[c.id].date;
+        return `<a class="chip" href="#c-${c.id}"><span class="a">${pic(c.avatar,
+        c.name)}</span>${esc(c.name)}${age ? `<small style="opacity:.65">${esc(age)}</small>` : ''}</a>`
+    }
 ).join('')}</div>` : '';
 /* 把關係資料整理成圖上的線：同一對角色只合併成一組，不再互相蓋掉 */
 function relEdges(items) {
