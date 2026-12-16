@@ -199,6 +199,24 @@
 .ev .feel p{margin:0}
 .ev .feel b{display:block;font-size:12px;color:var(--mut);font-weight:500;margin-bottom:2px}
 .ev .eh .ctl{flex:none}
+.tl[data-sort="Life"] .ev{padding-bottom:0}
+.tl[data-sort="Life"] .ev .hd{display:flex;align-items:center;gap:8px;min-height:32px}
+.tl[data-sort="Life"] .ev .hd .dt{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0;margin:0}
+.tl[data-sort="Life"] .ev .hd .ctl{margin-left:auto;flex:none;display:inline-flex;align-items:center}
+.tl[data-sort="Life"] .ev .hd .ib{width:32px;height:32px}
+.tl[data-sort="Life"] .ev .sdt{display:inline;margin:0}
+.tl[data-sort="Life"] .ev .bd h3{margin:0;line-height:1.4}
+.tl[data-sort="Life"] .ev .prose{margin-top:4px;line-height:1.7}
+.tl[data-sort="Life"] .ev .feel{margin-top:6px;padding:2px 0 2px 10px}
+.tl[data-sort="Life"] .ev .feel b{display:block;margin:0 0 2px;font-weight:400}
+.tl[data-sort="Life"] .ev .ft{margin-top:8px}
+.tl[data-sort="Life"] .ev .ft .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.tl[data-sort="Life"] .ev .ft .chip{height:30px;min-height:0;padding:0 10px 0 3px;gap:6px;font-size:13px}
+.tl[data-sort="Life"] .ev .ft .chip .a{width:24px;height:24px;flex:none}
+.tl[data-sort="Life"] .ev .ft .chip .a img{width:100%;height:100%;object-fit:cover}
+.tl[data-sort="Life"] .ev .ft .chip small{font-size:11px}
+.tl[data-sort="Life"] .ev .ft .path{display:block;margin:0 0 6px;font-size:12px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+.tl[data-sort="Life"] .ev+.ev{margin-top:16px}
 .wk{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .wk .th{width:72px;height:72px;border-radius:8px;overflow:hidden;background:var(--soft);display:grid;place-items:center;color:var(--mut);font:700 13px var(--sans)}
 .wk .th img{width:100%;height:100%;object-fit:cover;display:block}
@@ -226,17 +244,19 @@
                 o,
                 n: perOf(e, o.id).note
             })).filter(x => x.n);
-            return `<li class="ev" data-sid="${e.id}"><span class="dot"></span><div class="dt">${esc(p.date || e.date)}${own && e.date ? `<span class="sdt">共同：${esc(e.date)}</span>` : ''}</div><div class="bd"><div class="eh"><div>${w ? `<a class="path" href="#w-${w.id}-timeline">${esc(w.name)}</a>` : ''}<h3>${esc(e.title)}</h3></div>${E(
+            const chips = others.map(
+                o => `<a class="chip" href="#c-${o.id}${(o.tabs.find(t => t.type === 'timeline') || {}).id ? '-' + o.tabs.find(t => t.type === 'timeline').id : ''}"><span class="a">${pic(o.avatar, o.name)}</span>${esc(o.name)}${perOf(e, o.id).date ? `<small style="opacity:.65">${esc(perOf(e, o.id).date)}</small>` : ''}</a>`
+            ).join('');
+            const path = w ? `<a class="path" href="#w-${w.id}-timeline">${esc(w.name)}</a>` : '';
+            return `<li class="ev" data-sid="${e.id}"><span class="dot"></span><div class="hd"><div class="dt">${esc(p.date || e.date)}${own && e.date ? `<span class="sdt">共同：${esc(e.date)}</span>` : ''}</div>${E(
                 `<span class="ctl">${grip()}<button class="ib sm" data-tla="edit" data-c="${c.id}" data-id="${e.id}" aria-label="編輯事件" title="編輯事件">${ic('edit')}</button><button class="ib sm" data-tla="del" data-c="${c.id}" data-id="${e.id}" aria-label="刪除" title="刪除">${ic('trash')}</button></span>`
-            )}</div>
+            )}</div><div class="bd"><h3>${esc(e.title)}</h3>
   ${e.desc ? `<div class="prose">${fmt(e.desc)}</div>` : ''}
   ${p.note ? `<div class="feel"><b>${esc(c.name)}的感想</b>${md(p.note)}</div>` : ''}
   ${feels.length ? `<details style="margin-top:8px;font-size:14px"><summary style="cursor:pointer;color:var(--mut)">其他人的感想（${feels.length}）</summary>${feels.map(({ o, n }) => `<div class="feel"><b>${esc(o.name)}</b>${md(n)}</div>`).join('')}</details>` : ''}
-  ${others.length ? `<div class="chips">${others.map(
-                o => `<a class="chip" href="#c-${o.id}${(o.tabs.find(t => t.type === 'timeline') || {}).id ? '-' + o.tabs.find(t => t.type === 'timeline').id : ''}"><span class="a">${pic(o.avatar, o.name)}</span>${esc(o.name)}${perOf(e, o.id).date ? `<small style="opacity:.65">${esc(perOf(e, o.id).date)}</small>` : ''}</a>`
-            ).join('')}</div>` : ''}</div></li>`
+  ${chips || path ? `<div class="ft">${path}${chips ? `<div class="chips">${chips}</div>` : ''}</div>` : ''}</div></li>`
         };
-        return `${E(`<p class="note">長按事件再拖曳，就能調整順序，只影響這位角色。同一個事件勾選多位角色就會出現在每個人的時間線，改一處全部同步；每個人的時間和感想可以分開填。</p>`)}
+        return `${E(`<p class="note">長按事件再拖曳，就能調整順序，只影響這位角色。</p>`)}
  ${list.length ? `<ol class="tl" data-sort="Life" data-p="${c.id}">${list.map(li).join('')}</ol>` : empty(
             '還沒有人生事件。',
             EDIT ? `<button class="btn pri" data-tla="add" data-c="${c.id}">${ic('plus')}新增事件</button>` : ''
