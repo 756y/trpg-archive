@@ -202,7 +202,8 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
     A.colChar = () => charForm(C(R.id));
     A.colDel = () => {
         const c = C(R.id);
-        confirmBox('刪除', `確定刪除「${c.name}」？`, () => {
+        confirmBox('刪除', `確定刪除「${c.name}」？會移到垃圾桶，40 天內可以在設定頁復原。`, () => {
+            trashCol(c);
             S.col = everyone().filter(x => x !== c && x.of !== c.id);
             S.col.forEach(x => x.tabs.forEach(t => t.items.forEach(g => g.with && (g.with = g.with.filter(id => id !== c.id)))));
             save();
