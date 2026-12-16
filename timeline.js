@@ -236,7 +236,7 @@
                 o => `<a class="chip" href="#c-${o.id}${(o.tabs.find(t => t.type === 'timeline') || {}).id ? '-' + o.tabs.find(t => t.type === 'timeline').id : ''}"><span class="a">${pic(o.avatar, o.name)}</span>${esc(o.name)}${perOf(e, o.id).date ? `<small style="opacity:.65">${esc(perOf(e, o.id).date)}</small>` : ''}</a>`
             ).join('')}</div>` : ''}</div></li>`
         };
-        return `${E(`<p class="note">拖曳左側把手調整順序，只影響這位角色。同一個事件勾選多位角色就會出現在每個人的時間線，改一處全部同步；每個人的時間和感想可以分開填。</p>`)}
+        return `${E(`<p class="note">長按事件再拖曳，就能調整順序，只影響這位角色。同一個事件勾選多位角色就會出現在每個人的時間線，改一處全部同步；每個人的時間和感想可以分開填。</p>`)}
  ${list.length ? `<ol class="tl" data-sort="Life" data-p="${c.id}">${list.map(li).join('')}</ol>` : empty(
             '還沒有人生事件。',
             EDIT ? `<button class="btn pri" data-tla="add" data-c="${c.id}">${ic('plus')}新增事件</button>` : ''
@@ -354,7 +354,7 @@
         const who = others.length ? fldD('一起在場的角色', charPick([...sel], cid), '勾選的角色時間線也會出現這個事件，內容共用') : '';
         const pos = e ? '' : fld(
             '放在',
-            `<select name="pos"><option value="end">最後面</option><option value="start">最前面</option>${list.map(o => `<option value="${o.e.id}">「${esc(o.e.title)}」之後</option>`).join('')}</select>`, '只影響這位角色，之後也可以拖曳調整'
+            `<select name="pos"><option value="end">最後面</option><option value="start">最前面</option>${list.map(o => `<option value="${o.e.id}">「${esc(o.e.title)}」之後</option>`).join('')}</select>`, '只影響這位角色，之後也可以長按事件拖曳調整'
         );
         modal(
             {

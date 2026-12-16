@@ -1100,7 +1100,7 @@ function tabMgr(cid) {
     const c = C(cid);
     const body = () => {
         const addable = Object.entries(TYPES).filter(([k, v]) => !v.unique || !c.tabs.some(t => t.type === k));
-        return `<p class="note" style="margin:0">拖曳左側把手調整順序，名稱可以直接修改。電腦上也可以直接拖曳頁面上的分頁。</p>
+        return `<p class="note" style="margin:0">長按分類那一列再拖曳，就能調整順序；名稱可以直接修改。頁面上方的分頁，長按後也可以直接拖曳。</p>
   <div class="tlist" data-sort="Tab" data-p="${cid}">${c.tabs.map(
             t => `<div class="titem" data-sid="${t.id}">${grip()}<input value="${esc(t.name)}" data-tabname="${t.id}" aria-label="分類名稱"><span class="ttype">${esc(TYPES[t.type].label)}</span><button type="button" class="ib sm" data-tdel="${t.id}" aria-label="刪除分類">${ic('trash')}</button></div>`
         ).join('') || '<p class="note">目前沒有分類。</p>'}</div>
@@ -1742,20 +1742,30 @@ const A = {
         pickFiles(true,
         fs => galBatch(d.p, d.t, fs))
     }, addFld(d) {
-        C(d.id).fields.push({
+        const nf = {
             id: uid(),
             label: '新欄位',
             value: '',
             long: false
-        });
+        };
+        C(d.id).fields.push(nf);
         save();
         render();
-        const ks = $$('.erow .k');
-        const k = ks[ks.length - 1];
+        const k = app.querySelector(`.ie-k[data-i="${nf.id}"]`);
         if (k) {
             k.focus();
             k.select()
         }
+    }, sortFld(d) {
+        const c = C(d.id);
+        if (!c)
+            return;
+        modal({
+            title: '調整欄位順序',
+            ok: '完成',
+            body: `<p class="note" style="margin:0">長按欄位再拖曳，就能調整順序。短欄位和長文會分開顯示，各自照這裡的順序排。</p><div class="fsrt" data-sort="Fld" data-p="${c.id}">${c.fields.map(f => `<div class="fsr" data-sid="${f.id}">${grip()}<b>${esc(f.label || '（未命名）')}</b><small>${f.long ? '長文' : '短欄位'}</small></div>`).join('')}</div>`,
+            onOk: () => {}
+        })
     }, longFld(d) {
         const f = C(d.p).fields.find(x => x.id === d.id);
         f.long = !f.long;

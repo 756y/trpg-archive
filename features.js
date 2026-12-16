@@ -2498,8 +2498,40 @@ render = function () {
     const HOLD = 400, SLOP = 8;
     const INT = 'a,button,input,textarea,select,summary,label,iframe,audio,video,[contenteditable],.selmark';
     document.head.insertAdjacentHTML('beforeend', `<style>
-html body #app :is(.grip,.cgrip),html body .ov :is(.grip,.cgrip){position:absolute!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;width:1px!important;height:1px!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;opacity:0!important;overflow:hidden!important;pointer-events:none!important}
-html body #app :is(.grip,.cgrip)::after,html body .ov :is(.grip,.cgrip)::after{display:none!important}
+/* 拖曳把手全部看不見（改成長按）。頁面上的卡片完全拿掉、不留空位；
+   跳出的面板（分類管理等）和模板欄位清單用格子／固定欄寬排版，整個拿掉會讓內容錯位，所以縮成 0 寬 */
+html body :is(#app,.ov) :is(.grip,.cgrip):not([data-sort="Tf"] *){display:none!important}
+html body :is(.ov,#app [data-sort="Tf"]) :is(.grip,.cgrip){display:grid!important;width:0!important;height:0!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;opacity:0!important;overflow:hidden!important;pointer-events:none!important}
+html body :is(#app,.ov) :is(.grip,.cgrip)::after{display:none!important}
+/* ===== 介紹頁編輯：長得跟預覽一樣，輸入框平常幾乎看不出來，點到那一格才變深色 ===== */
+.ie-dl input.ie-i,.ie-long input.ie-i{min-height:0;padding:4px 8px;border:0;border-radius:8px;background:transparent;box-shadow:none;outline:none;font:inherit;color:inherit;transition:background .12s}
+.ie-dl input.ie-i::placeholder,.ie-long input.ie-i::placeholder{color:var(--mut);opacity:.55}
+.ie-dl input.ie-i:hover,.ie-long input.ie-i:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.ie-dl input.ie-i:focus,.ie-long input.ie-i:focus{background:color-mix(in srgb,var(--ink) 9%,var(--bg));border:0;box-shadow:none}
+.ie-dl dt input.ie-i{display:block;width:calc(100% + 8px);margin:-5px 0 -5px -8px;font-size:14px;color:var(--mut)}
+.ie-dl dd{display:flex;align-items:center;gap:4px}
+.ie-dl dd input.ie-i{flex:1 1 0;width:auto;margin:-5px 0 -5px -8px}
+.ie-dl .ctl,.ie-h .ctl{flex:none;display:inline-flex;opacity:.45;transition:opacity .12s}
+.ie-dl>div:hover .ctl,.ie-dl>div:focus-within .ctl,.ie-long section:hover .ctl,.ie-long section:focus-within .ctl{opacity:1}
+.ie-dl .ctl .ib,.ie-h .ctl .ib{width:28px;height:28px}
+.ie-h{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.ie-h h3{flex:1;margin:0}
+.ie-long input.ie-i{display:block;width:calc(100% + 8px);margin:-4px 0 -4px -8px;font:700 20px/1.3 var(--serif)}
+.ie-long.ie-top{margin-top:20px}
+.ie-long .wy{background:color-mix(in srgb,var(--ink) 5%,var(--bg));border-color:transparent;transition:background .12s}
+.ie-long .wy:focus-within{background:color-mix(in srgb,var(--ink) 9%,var(--bg));border-color:transparent;box-shadow:none}
+.sec-h.ie-head{flex-wrap:nowrap}
+.sec-h.ie-head>:first-child{flex:none}
+.sec-h.ie-head>.row{flex:0 1 auto;flex-wrap:nowrap;justify-content:flex-end;min-width:0}
+.sec-h select.ie-tpl{width:auto;max-width:8.5em;min-height:34px;padding:0 8px;border-radius:999px;font-size:13px}
+/* 排序面板 */
+.fsrt{display:grid;gap:6px}
+.fsr{display:flex;align-items:center;gap:8px;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.fsr b{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fsr small{flex:none;color:var(--mut);font-size:12px}
+/* 長文輸入框：高度有上限、超過就在框裡捲動，不顯示捲動條（頁面才不會越拉越長、上面的格式按鈕才按得到） */
+.wy{max-height:min(50vh,360px);overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
+.wy::-webkit-scrollbar{display:none}
 body.lp-pend,body.lp-drag{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.lp-drag{cursor:grabbing}
 </style>`);
@@ -2529,6 +2561,9 @@ body.lp-drag{cursor:grabbing}
         document.body.classList.replace('lp-pend', 'lp-drag');
         if (navigator.vibrate)
             navigator.vibrate(15);
+        if (!st.grip)
+            SD = { box: st.box, it: st.item, x: st.cx, y: st.cy, on: false, pid: st.id };
+        else
         st.grip.dispatchEvent(new PointerEvent('pointerdown', {
             bubbles: true, cancelable: true, composed: true, view: window,
             pointerId: st.id, pointerType: st.type, isPrimary: true,
@@ -2543,9 +2578,17 @@ body.lp-drag{cursor:grabbing}
         }
         if (e.button > 0 || !e.isPrimary || !e.target.closest || !e.target.closest('#app,.ov'))
             return;
-        const h = find(e.target);
-        /* 觀看模式只有分頁列（Tf）可以調整，其他要在編輯模式 */
-        if (!h || !(EDIT || h.grip.closest('[data-sort="Tf"]')))
+        let h = find(e.target);
+        /* 頁面上的分頁列：沒有把手，整排可以拖（原本電腦上滑鼠直接拖，現在也改成長按） */
+        if (!h) {
+            const box = e.target.closest('[data-lpwhole]');
+            let it = box && e.target.closest('[data-sid]');
+            while (it && it.parentElement !== box)
+                it = it.parentElement && it.parentElement.closest('[data-sid]');
+            h = it && { item: it, box }
+        }
+        /* 觀看模式只有模板欄位清單（Tf）可以調整，其他要在編輯模式 */
+        if (!h || !(EDIT || (h.grip && h.grip.closest('[data-sort="Tf"]'))))
             return;
         const bad = e.target.closest(INT);
         if (bad && bad !== h.item && h.item.contains(bad))
@@ -2588,7 +2631,7 @@ body.lp-drag{cursor:grabbing}
     const render2 = render;
     render = function () {
         render2.apply(this, arguments);
-        app.querySelectorAll('[data-whole]').forEach(x => x.removeAttribute('data-whole'))
+        app.querySelectorAll('[data-whole]').forEach(x => { x.removeAttribute('data-whole'); x.dataset.lpwhole = '' })
     };
     window.addEventListener('click', e => {
         if (Date.now() < noClick) {

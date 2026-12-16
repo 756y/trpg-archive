@@ -675,26 +675,6 @@ main {
             font: 700 20px/1.3 var(--serif);
             margin: 0 0 10px;
         }
-        .erow {
-            display: grid;
-            grid-template-columns: minmax(0, 11em) minmax(0, 1fr) auto;
-            gap: 8px;
-            align-items: start;
-            padding: 10px 0;
-            border-bottom: 1px solid var(--line);
-        }
-        .erow .k {
-            font-weight: 500;
-        }
-        @media(max-width:600px) {
-            .erow {
-                grid-template-columns: minmax(0, 1fr) auto;
-            }
-            .erow .v {
-                grid-column: 1/-1;
-                grid-row: 2;
-            }
-        }
 
 /* references and gallery */
 .refs {
@@ -2086,18 +2066,6 @@ main {
             align-self: center;
             margin-left: 8px;
         }
-        .erow {
-            grid-template-columns: auto minmax(0, 11em) minmax(0, 1fr) auto;
-        }
-        @media(max-width:600px) {
-            .erow {
-                grid-template-columns: auto minmax(0, 1fr) auto;
-            }
-            .erow .v {
-                grid-column: 1/-1;
-                grid-row: 2;
-            }
-        }
         .pscroll {
             overflow-x: auto;
             padding: 6px 2px 18px;
@@ -3472,42 +3440,6 @@ main {
             }
             .band {
                 padding: 24px 16px;
-            }
-/* 資料欄位：名稱和輸入框同一排；長文才換到下一排 */
-.erow {
-                grid-template-columns: 28px 5.5em minmax(0, 1fr) auto;
-                gap: 4px;
-                align-items: center;
-            }
-            .erow .grip {
-                width: 28px;
-            }
-            .erow .k {
-                padding: 8px 6px;
-            }
-            .erow .v {
-                grid-column: 3;
-                grid-row: 1;
-            }
-            .erow .v input {
-                padding: 8px;
-            }
-            .erow>.ctl {
-                grid-column: 4;
-                grid-row: 1;
-            }
-            .erow .ctl .ib {
-                width: 32px;
-            }
-            .erow:has(textarea) {
-                grid-template-columns: 28px minmax(0, 1fr) auto;
-            }
-            .erow:has(textarea) .v {
-                grid-column: 1/-1;
-                grid-row: 2;
-            }
-            .erow:has(textarea)>.ctl {
-                grid-column: 3;
             }
             .dl>div {
                 grid-template-columns: 5.5em minmax(0, 1fr);

@@ -180,6 +180,7 @@ const I = {
     right: '<path d="M9 6l6 6-6 6"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     para: '<path d="M4 6h16M4 11h16M4 16h16M4 21h9"/>',
+    sort: '<path d="M7 5v14M4 16l3 3 3-3M17 19V5M14 8l3-3 3 3"/>',
     img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
     grip: '<circle class="f" cx="9" cy="6" r="1.6"/><circle class="f" cx="15" cy="6" r="1.6"/><circle class="f" cx="9" cy="12" r="1.6"/><circle class="f" cx="15" cy="12" r="1.6"/><circle class="f" cx="9" cy="18" r="1.6"/><circle class="f" cx="15" cy="18" r="1.6"/>',
     tabs: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18M9 5v4"/>',
@@ -1474,18 +1475,19 @@ function tabBody(c, t, item) {
 function cIntro(c, t) {
     let h = '';
     if (EDIT) {
-        h = `<div class="sec-h">${H(c, t)}<div class="row">${S.templates.length ? `<select data-ch="applyTpl" data-id="${c.id}" aria-label="套用模板" style="width:auto"><option value="">套用模板…</option>${S.templates.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select>` : ''}<button class="btn sm pri" data-act="addFld" data-id="${c.id}">${ic('plus')}新增欄位</button></div></div>
- <p class="note">拖曳左側把手排序；右側段落圖示切換「長文」。套用模板會把欄位換成整套模板（名稱相同的保留內容）；空白欄位訪客看不到。</p>
- ${c.fields.length ? `<div data-sort="Fld" data-p="${c.id}">${c.fields.map(
-            f => `<div class="erow" data-sid="${f.id}">${grip()}<input class="k" value="${esc(f.label)}" data-in="fl" data-c="${c.id}" data-i="${f.id}" aria-label="欄位名稱"><div class="v">${f.long ? `<textarea rows="4" data-md data-in="fv" data-c="${c.id}" data-i="${f.id}" aria-label="${esc(f.label)}">${esc(f.value)}</textarea>` : `<input value="${esc(f.value)}" data-in="fv" data-c="${c.id}" data-i="${f.id}" aria-label="${esc(f.label)}">`}</div><span class="ctl"><button class="ib sm ${f.long ? 'on' : ''}" data-act="longFld" data-p="${c.id}" data-id="${f.id}" title="切換長文" aria-label="切換長文">${ic('para')}</button><button class="ib sm" data-act="delFld" data-p="${c.id}" data-id="${f.id}" aria-label="刪除">${ic('trash')}</button></span></div>`
-        ).join('')}</div>` : empty('還沒有欄位。從模板套用，或自己新增。')}`
+        /* 編輯時長得跟預覽一樣：短欄位排成名稱／內容，長文是標題＋內容；輸入框平常幾乎看不出來，點到那一格才變深色 */
+        const ctls = f => `<span class="ctl"><button class="ib sm ${f.long ? 'on' : ''}" data-act="longFld" data-p="${c.id}" data-id="${f.id}" title="${f.long ? '改成短欄位' : '改成長文'}" aria-label="切換長文">${ic('para')}</button><button class="ib sm" data-act="delFld" data-p="${c.id}" data-id="${f.id}" aria-label="刪除">${ic('trash')}</button></span>`;
+        const kin = f => `<input class="ie-i ie-k" value="${esc(f.label)}" placeholder="欄位名稱" data-in="fl" data-c="${c.id}" data-i="${f.id}" aria-label="欄位名稱">`;
+        const shorts = c.fields.filter(f => !f.long), longs = c.fields.filter(f => f.long);
+        h = `<div class="sec-h ie-head">${H(c, t)}<div class="row">${S.templates.length ? `<select class="ie-tpl" data-ch="applyTpl" data-id="${c.id}" aria-label="套用模板"><option value="">套用模板</option>${S.templates.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select>` : ''}${c.fields.length > 1 ? `<button class="btn sm" data-act="sortFld" data-id="${c.id}">${ic('sort')}排序</button>` : ''}<button class="btn sm pri" data-act="addFld" data-id="${c.id}">${ic('plus')}欄位</button></div></div>
+ ${c.fields.length ? `${shorts.length ? `<dl class="dl ie-dl">${shorts.map(f => `<div data-fid="${f.id}"><dt>${kin(f)}</dt><dd><input class="ie-i ie-v" value="${esc(f.value)}" placeholder="點此輸入" data-in="fv" data-c="${c.id}" data-i="${f.id}" aria-label="${esc(f.label)}">${ctls(f)}</dd></div>`).join('')}</dl>` : ''}${longs.length ? `<div class="long ie-long${shorts.length ? '' : ' ie-top'}">${longs.map(f => `<section data-fid="${f.id}"><div class="ie-h"><h3>${kin(f)}</h3>${ctls(f)}</div><textarea rows="4" data-md data-in="fv" data-c="${c.id}" data-i="${f.id}" aria-label="${esc(f.label)}">${esc(f.value)}</textarea></section>`).join('')}</div>` : ''}` : empty('還沒有欄位。從模板套用，或自己新增。')}`
     } else {
         const sh = c.fields.filter(f => !f.long && String(f.value).trim()),
         lg = c.fields.filter(f => f.long && String(f.value).trim());
         h = !sh.length && !lg.length ? (c.refs.length ? '' : empty('尚未填寫介紹。')) : `${sh.length ? `<dl class="dl">${sh.map(f => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`).join('')}</dl>` : ''}${lg.length ? `<div class="long">${lg.map(f => `<section><h3>${esc(f.label)}</h3><div class="prose">${fmt(f.value)}</div></section>`).join('')}</div>` : ''}`
     }
     if (c.refs.length || EDIT)
-        h += `<section style="margin-top:60px"${EDIT ? ` class="dz" data-drop="ref" data-p="${c.id}"` : ''}><div class="sec-h"><h2>${ed('label:refs', L('refs'))}</h2>${E(`<button class="btn sm pri" data-act="addRef" data-id="${c.id}">${ic('plus')}上傳設定圖</button>`)}</div>${E('<p class="note">可以一次選很多張，或直接把圖片拖進這一區。拖曳把手排序。</p>')}
+        h += `<section style="margin-top:60px"${EDIT ? ` class="dz" data-drop="ref" data-p="${c.id}"` : ''}><div class="sec-h"><h2>${ed('label:refs', L('refs'))}</h2>${E(`<button class="btn sm pri" data-act="addRef" data-id="${c.id}">${ic('plus')}上傳設定圖</button>`)}</div>${E('<p class="note">可以一次選很多張，或直接把圖片拖進這一區。長按圖片再拖曳，就能調整順序。</p>')}
  ${c.refs.length ? `<div class="refs" data-sort="Ref" data-p="${c.id}">${c.refs.map(
             r => `<figure class="ref" data-sid="${r.id}"><img ${IM(r.img)} alt="${esc(r.caption || c.name)}" loading="lazy" decoding="async" draggable="false" data-zoom data-group="ref${c.id}" data-cap="${esc(capA(r.caption, r.artist))}">${EDIT ? `<div class="rcap">${grip()}<input class="rc1" value="${esc(r.caption)}" placeholder="圖說，例如：正面三視圖" data-in="refcap" data-k="caption" data-c="${c.id}" data-i="${r.id}" aria-label="圖說"><input value="${esc(r.artist || '')}" placeholder="繪師" data-in="refcap" data-k="artist" data-c="${c.id}" data-i="${r.id}" aria-label="繪師"><input value="${esc(r.link || '')}" placeholder="繪師連結 https://" data-in="refcap" data-k="link" data-c="${c.id}" data-i="${r.id}" aria-label="繪師連結">${ctl('Ref', c.id, r.id, {
                 edit: false,
