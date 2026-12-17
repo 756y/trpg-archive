@@ -2353,15 +2353,34 @@ function readImg(file) {
         )
     )
 }
+/* Android：不限定 accept，才會開「檔案選擇器」而不是相簿，保留下載日期 */
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+const IMG_ACCEPT = IS_ANDROID ? '' : 'image/*';
+const isImg = f => /^image\//.test(f.type) || /\.(jpe?g|png|gif|webp|avif|bmp|svg|heic|heif)$/i.test(f.name);
+/* 選到非圖片時擋下（要比其他 change 監聽先執行） */
+document.addEventListener('change', e => {
+    const t = e.target;
+    if (t.type !== 'file' || !t.dataset.img || !t.files?.length || [...t.files].every(isImg))
+        return;
+    e.stopImmediatePropagation();
+    t.value = '';
+    alert('請選擇圖片檔案')
+}, true);
 function pickFiles(multi, cb, accept = 'image/*') {
     const i = document.createElement('input');
     i.type = 'file';
-    i.accept = accept;
+    i.accept = accept === 'image/*' ? IMG_ACCEPT : accept;
     i.multiple = multi;
     i.hidden = true;
     document.body.appendChild(i);
     i.addEventListener('change', () => {
-        const fs = [...i.files];
+        let fs = [...i.files];
+        if (accept === 'image/*') {
+            const n = fs.length;
+            fs = fs.filter(isImg);
+            if (fs.length < n)
+                alert('已略過非圖片檔案')
+        }
         i.remove();
         if (fs.length)
             cb(fs)
@@ -2373,7 +2392,7 @@ const fldD = (l, inner, hint) => `<div class="fl"><span>${l}</span>${inner}${hin
 const inp = (n, v, ph = '') => `<input name="${n}" value="${esc(v)}" placeholder="${esc(ph)}">`;
 const ta = (n, v, rows = 4, ph = '') => `<textarea name="${n}" rows="${rows}" placeholder="${esc(ph)}"${n === 'fields' ? '' : ' data-md'}>${esc(v)}</textarea>`;
 const posOk = x => /^\d{1,3}(\.\d+)?% \d{1,3}(\.\d+)?%( \d(\.\d+)?)?$/.test(x || '') ? x : '';
-const imgF = (n, v, max, pos, ratio) => `<div class="imgf"><div class="prev" data-pv="${n}">${v ? `<img src="${esc(U(v))}" alt="">` : '<span>尚未選擇</span>'}</div><input type="hidden" name="${n}" value="${esc(v || '')}">${ratio ? `<input type="hidden" name="${n}Pos" value="${esc(pos || '')}">` : ''}<div class="row"><label class="btn sm">${ic('img')}選擇圖片<input type="file" accept="image/*" data-img="${n}" data-max="${max}" hidden></label><button type="button" class="btn sm" data-clr="${n}">移除</button></div>${ratio ? '<small class="pph">想調整顯示的範圍：存檔後，在頁面上直接點這張圖，就能拖曳、放大縮小。</small>' : ''}</div>`;
+const imgF = (n, v, max, pos, ratio) => `<div class="imgf"><div class="prev" data-pv="${n}">${v ? `<img src="${esc(U(v))}" alt="">` : '<span>尚未選擇</span>'}</div><input type="hidden" name="${n}" value="${esc(v || '')}">${ratio ? `<input type="hidden" name="${n}Pos" value="${esc(pos || '')}">` : ''}<div class="row"><label class="btn sm">${ic('img')}選擇圖片<input type="file" accept="${IMG_ACCEPT}" data-img="${n}" data-max="${max}" hidden></label><button type="button" class="btn sm" data-clr="${n}">移除</button></div>${ratio ? '<small class="pph">想調整顯示的範圍：存檔後，在頁面上直接點這張圖，就能拖曳、放大縮小。</small>' : ''}</div>`;
 const MDHINT = '選取文字後按上方按鈕加格式；圖片可以直接貼上（Ctrl+V）或拖進來；「折疊」「分頁」會直接插入方塊，點標題或分頁名稱就能改字，按 ＋ 新增分頁';
 const imgFA = (n, v, max, o) => imgF(n, v, max, o?.[n + 'Pos'], n === 'avatar' ? '3 / 4' : '16 / 9') + `<div class="g2" style="margin-top:8px"><input name="${n}Artist" value="${esc(o?.[n + 'Artist'] || '')}" placeholder="繪師（選填）" aria-label="繪師"><input name="${n}Link" value="${esc(o?.[n + 'Link'] || '')}" placeholder="繪師連結 https://（選填）" aria-label="繪師連結"></div>`;
 const artOf = (v, n) => ({
