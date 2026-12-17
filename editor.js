@@ -1859,6 +1859,7 @@ const A = {
             () => {
                 S.worlds = [];
                 S.chars = [];
+                S.col = [];
                 S.trash = [];
                 S.sample = false;
                 save();

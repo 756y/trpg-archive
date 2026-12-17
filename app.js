@@ -970,6 +970,35 @@ function relEdges(items) {
 /* 設定關掉「顯示別人的角色」時，關係圖不畫別人的角色（全部都是別人的就照畫，免得空白） */
 const graphHide = c => S.site.graphOthers === false && !!window.PLMINE && PLMINE.names().length > 0 && !PLMINE.isMine(c);
 const isOther = c => !!window.PLMINE && PLMINE.names().length > 0 && !PLMINE.isMine(c);
+/* 關係圖頭像：套用和角色主圖一樣的裁切（位置 + 縮放），而不是永遠置中裁切 */
+const AVD = new Map();
+function avDim(src, redraw) {
+    if (AVD.has(src))
+        return AVD.get(src);
+    AVD.set(src, null);
+    const id = driveId(src);
+    Promise.resolve(id ? imageURL('full', id) : src).then(u => {
+        const im = new Image();
+        im.onload = () => {
+            if (im.naturalWidth) {
+                AVD.set(src, { w: im.naturalWidth, h: im.naturalHeight });
+                redraw && redraw()
+            }
+        };
+        im.src = u
+    }).catch(() => {});
+    return null
+}
+function avImg(n, r, dom, redraw) {
+    const href = esc(U(n.avatar)), clip = `url(#cp-${dom})`, d = avDim(n.avatar, redraw);
+    if (!d)
+        return `<image href="${href}" x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid slice" clip-path="${clip}"/>`;
+    const p = (n.avatarPos || '').split(' '),
+    num = (v, dflt, a, b, div = 1) => isNaN(parseFloat(v)) ? dflt : Math.min(b, Math.max(a, parseFloat(v) / div)),
+    px = num(p[0], .5, 0, 1, 100), py = num(p[1], .5, 0, 1, 100), z = num(p[2], 1, 1, 4),
+    D = 2 * r, sc = Math.max(D / d.w, D / d.h) * z, w = d.w * sc, h = d.h * sc;
+    return `<image href="${href}" x="${(-r + px * (D - w)).toFixed(2)}" y="${(-r + py * (D - h)).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" preserveAspectRatio="none" clip-path="${clip}"/>`
+}
 function graphData(w, cs) {
     const kept = cs.filter(c => !graphHide(c));
     if (kept.length)
@@ -1101,6 +1130,7 @@ const links = () => {
                                 paroUnder: v.paroUnder || '',
                                 name: v.title || c.name,
                                 avatar: v.img || c.avatar,
+                                avatarPos: v.img ? v.imgPos || '' : c.avatarPos || '',
                                 subtitle: cw ? paroPath(cw, v.paroId) : '',
                                 href: `#p-${c.worldId}-${v.paroId}`,
                                 paros:[]
@@ -1995,7 +2025,7 @@ function Graph(host, g, o) {
             n => {
                 const p = P(n.id),
                 ctr = n.id === center;
-                const body = av ? `<circle class="nb" r="${r.toFixed(1)}"/>${n.avatar ? `<image href="${esc(U(n.avatar))}" x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#cp-${dom})"/>` : `<text class="ni" y="${(r * .33).toFixed(1)}" style="font-size:${(r * .9).toFixed(0)}px">${esc(first(n.name))}</text>`}` : `<circle r="18" fill="transparent"/><circle class="gd" r="${(ctr ? r * 1.7 : r).toFixed(1)}"/>`;
+                const body = av ? `<circle class="nb" r="${r.toFixed(1)}"/>${n.avatar ? `${avImg(n, r, dom, sched)}` : `<text class="ni" y="${(r * .33).toFixed(1)}" style="font-size:${(r * .9).toFixed(0)}px">${esc(first(n.name))}</text>`}` : `<circle r="18" fill="transparent"/><circle class="gd" r="${(ctr ? r * 1.7 : r).toFixed(1)}"/>`;
                 return `<g class="nd${ctr ? ' ctr' : ''}${isOther(n) ? ' oth' : ''}" data-n="${n.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" tabindex="0" role="link" aria-label="${esc(n.name)}">${body}${isOther(n) ? `<circle class="nrg" r="${((av ? r : (ctr ? r * 1.7 : r)) + 3).toFixed(1)}"/>` : ''}${showNl ? `<text class="nl" y="${(r + (av ? 15 * fz : ctr ? 22 : 17)).toFixed(1)}" style="font-size:${(12 * fz).toFixed(1)}px">${esc(n.name)}</text>` : ''}</g>`
             }
         ).join('') + '</g>';
