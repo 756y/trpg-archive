@@ -12,13 +12,30 @@
         return url && { url, name: l.replace(url, '').trim() }
     }).filter(Boolean);
     const thumbUrl = id => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+    const KINDS = [['links', '動畫'], ['read', '漫畫／小說']];
+    /* 連結現在存在「連結」分頁的 items 裡；舊的文字欄位第一次打開時搬過來 */
+    const allUrls = x => [...(x.tabs || []).filter(t => t.type === 'links').flatMap(t => t.items.map(i => i.url)), ...linksOf(x).map(l => l.url)];
+    function linkItems(c, t) {
+        let moved = 0;
+        KINDS.forEach(([k]) => {
+            linksOf({ links: c[k] }).forEach(l => {
+                t.items.push({ id: uid(), kind: k, url: l.url, title: l.name, date: (c.linkDates || {})[l.url] || '' });
+                moved++
+            });
+            delete c[k]
+        });
+        delete c.linkDates;
+        if (moved && EDIT)
+            save();
+        return t.items
+    }
     const everyone = () => Array.isArray(S.col) ? S.col : (S.col = []);
     const items = () => everyone().filter(x => !x.of);
     const kids = w => everyone().filter(x => x.of === w.id);
     function cover(x) {
         if (x.avatar)
             return `<img ${IM(x.avatar)} alt="" loading="lazy" decoding="async">`;
-        const id = linksOf(x).map(l => yt(l.url)).find(Boolean);
+        const id = allUrls(x).map(yt).find(Boolean);
         return id ? `<img src="${thumbUrl(id)}" alt="" loading="lazy">` : `<span>${esc(x.name.slice(0, 2))}</span>`
     }
     const stars = x => x.rating ? '★'.repeat(+x.rating) : '';
@@ -51,8 +68,6 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
                 + fldD('類型', typeChips)
                 + fld('狀態', sel('status', ST.map(s => [s, s]), o.status || '看完'))
                 + fldD('封面', imgF('avatar', o.avatar, 1200))
-                + fld('動畫觀看連結', area('links', '第一季 https://youtu.be/…'), '一行一個')
-                + fld('漫畫／小說連結', area('read', '原作漫畫 https://…'), '一行一個')
                 + fld('作者／製作公司', inp('maker', o.maker || ''))
                 + fld('進度', inp('progress', o.progress || ''))
                 + fld('評分', sel('rating', [['', '未評分'], ...[5, 4, 3, 2, 1].map(i => [String(i), '★'.repeat(i)])], o.rating))
@@ -77,6 +92,105 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
             }
         })
     }
+    /* ---------- 動畫連結：獨立視窗，網址／標題／日期一行對一行 ---------- */
+    const listId = u => {
+        try {
+            const x = new URL(u), l = x.searchParams.get('list');
+            /* RD 開頭是 YouTube 自動合輯，API 讀不到 */
+            return l && !l.startsWith('RD') && /(^|\.)(youtube\.com|youtu\.be)$/i.test(x.hostname) ? l : ''
+        } catch (e) { return '' }
+    };
+    async function listVideos(id) {
+        if (!YT_API_KEY)
+            throw Error('沒有 YouTube API 金鑰');
+        const out = [];
+        let page = '';
+        do {
+            const j = await ytFetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=50&playlistId=${encodeURIComponent(id)}&key=${YT_API_KEY}&pageToken=${page}`, 15000);
+            if (!j)
+                throw Error('讀不到播放清單（私人清單或 API 失敗）');
+            for (const it of j.items || []) {
+                const at = it.contentDetails.videoPublishedAt; /* 私人、已刪除的影片沒有這個值 */
+                if (!at)
+                    continue;
+                const url = 'https://youtu.be/' + it.contentDetails.videoId;
+                const date = new Date(at).toLocaleDateString('sv-SE');
+                ytCache.set(url, { title: it.snippet.title, date });
+                out.push(url)
+            }
+            page = j.nextPageToken || ''
+        } while (page);
+        return out
+    }
+    /* 新增視窗：每次打開都是空的，網址／標題／日期一行對一行 */
+    function linkAdd(c, t) {
+        const ta = n => `<textarea name="${n}" rows="5" wrap="off"></textarea>`;
+        const el = modal({
+            title: '新增連結',
+            body: fld('類別', `<select name="kind">${KINDS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>`)
+                + fld('連結（一行一個，可貼播放清單）', ta('urls'))
+                + fld('標題（一行對應一個連結）', ta('titles'), '<span data-st>貼上 YouTube 連結會自動帶入標題和日期</span>')
+                + fld('日期（一行對應一個連結）', ta('dates')),
+            onOk: f => {
+                const u = urls(), tl = titles.value.split('\n'), d = days.value.split('\n'), kind = f.querySelector('[name=kind]').value;
+                if (!need(u.length, '請貼上 http 開頭的連結'))
+                    return false;
+                u.forEach((url, i) => t.items.push({ id: uid(), kind, url, title: (tl[i] || '').trim(), date: dateNorm((d[i] || '').trim()) }));
+                save();
+                render()
+            }
+        });
+        const form = el.querySelector('form'), { urls: box, titles, dates: days } = form.elements,
+        st = form.querySelector('[data-st]'), ok = form.querySelector('footer .pri');
+        const urls = () => box.value.split(/\s+/).map(safeUrl).filter(Boolean);
+        const names = new Map(), when = new Map();
+        const keep = (area, map) => area.addEventListener('input', () => {
+            const lines = area.value.split('\n');
+            urls().forEach((u, i) => map.set(u, lines[i] || ''))
+        });
+        keep(titles, names);
+        keep(days, when);
+        const fill = () => {
+            titles.value = urls().map(u => names.get(u) || '').join('\n');
+            days.value = urls().map(u => when.get(u) || '').join('\n')
+        };
+        const lock = b => { ok.disabled = titles.readOnly = days.readOnly = b };
+        let seq = 0, timer;
+        box.addEventListener('input', () => {
+            clearTimeout(timer);
+            const n = ++seq;
+            fill();
+            lock(true);
+            timer = setTimeout(async() => {
+                st.textContent = '讀取中…';
+                let err = '';
+                const all = [];
+                for (const u of urls()) {
+                    const id = listId(u);
+                    if (!id) { all.push(u); continue }
+                    try { all.push(...await listVideos(id)) } catch (e) { err = e.message; all.push(u) }
+                }
+                if (n !== seq)
+                    return;
+                const list = [...new Set(all)];
+                box.value = list.join('\n');
+                await Promise.all(list.filter(u => isYt(u) && !listId(u)).map(async u => {
+                    const i = await ytInfo(u);
+                    if (!names.get(u)) names.set(u, i.title);
+                    if (!when.get(u)) when.set(u, i.date)
+                }));
+                if (n !== seq)
+                    return;
+                fill();
+                lock(false);
+                st.textContent = err || `共 ${list.length} 個連結，標題和日期可以自己改`
+            }, 500)
+        })
+    }
+    A.colLinks = () => {
+        const c = C(R.id), t = c.tabs.find(x => x.id === A.linkTab) || c.tabs.find(x => x.type === 'links');
+        linkAdd(c, t)
+    };
     function charForm(w, c) {
         modal({
             title: c ? '編輯角色' : '新增角色',
@@ -123,7 +237,7 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
         /* 作品頁的頂部做成跟劇本頁一樣的封面橫幅 */
         const head = work && box.content.querySelector('.chead');
         if (head) {
-            const id = !work.avatar && linksOf(work).map(l => yt(l.url)).find(Boolean),
+            const id = !work.avatar && allUrls(work).map(yt).find(Boolean),
             src = work.avatar ? U(work.avatar) : id ? thumbUrl(id) : '';
             const top = document.createElement('section');
             top.className = 'whead cowork';
@@ -180,14 +294,22 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
     };
     TYPES.cast = { name: '角色', label: '喜歡的角色' };
     TYPES.links = { name: '連結', label: '作品連結' };
-    const linkList = text => linksOf({ links: text }).map((l, i) => {
-        const id = yt(l.url);
-        return `<a class="coln" href="${esc(l.url)}" target="_blank" rel="noopener">${id ? `<img src="${thumbUrl(id)}" alt="">` : '<i>▶</i>'}<span>${esc(l.name || '連結 ' + (i + 1))}</span></a>`
-    }).join('');
+    /* 清單樣式：左邊小預覽圖，右邊標題；data-sk 讓多選生效 */
+    const linkRow = (c, t, x, i) => {
+        const id = yt(x.url), href = esc(x.url);
+        const thumb = `<a class="th" href="${href}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${id ? `<img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" loading="lazy">` : '↗'}</a>`;
+        return `<div class="coln" data-sk="${c.id}/${t.id}/${x.id}">${thumb}<div class="b"><a class="tt" href="${href}" target="_blank" rel="noopener">${esc(x.title || '連結 ' + (i + 1))}</a>${x.date ? `<small>${esc(x.date)}</small>` : ''}<div class="row pact">${acts({ c, t, x })}</div></div></div>`
+    };
     const body1 = tabBody;
     tabBody = (c, t, i) => {
-        if (t.type === 'links')
-            return `<div class="sec-h">${H(c, t)}${E('<button class="btn sm pri" data-act="colEdit">編輯連結</button>')}</div><h3>動畫</h3>${linkList(c.links) || empty('還沒有連結。')}<h3>漫畫／小說</h3>${linkList(c.read) || empty('還沒有連結。')}`;
+        if (t.type === 'links') {
+            const all = linkItems(c, t);
+            A.linkTab = t.id;
+            return `<div class="sec-h">${H(c, t)}${E(`<button class="btn sm pri" data-act="colLinks" style="margin-left:auto">${ic('plus')}新增連結</button>`)}</div>` + KINDS.map(([k, n]) => {
+                const list = all.filter(x => (x.kind || 'links') === k);
+                return `<h3>${n}</h3>` + (list.length ? `<div>${list.map((x, i) => linkRow(c, t, x, i)).join('')}</div>` : empty('還沒有連結。'))
+            }).join('')
+        }
         /* 作品的關係圖：自動收集作品裡所有角色的關係，資料還是存在各個角色身上 */
         if (t.type === 'rel' && !c.of) {
             const ks = kids(c);
@@ -359,8 +481,10 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
 .co .ct{display:grid;min-width:0;width:100%}.co b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .co small{color:var(--mut)}.co .st{color:var(--ac)}
 .co.row1{flex-direction:row;align-items:center;gap:12px}.co.row1 .cv2{width:56px;flex:none}
-.coln{display:flex;align-items:center;gap:12px;margin:8px 0;text-decoration:none;color:var(--ink)}
-.coln img,.coln i{width:128px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none;background:var(--soft);display:grid;place-items:center;font-style:normal}
+.coln{display:flex;align-items:center;gap:12px;margin:10px 0;color:var(--ink)}
+.coln .th{width:128px;aspect-ratio:16/9;flex:none;position:relative;overflow:hidden;border-radius:8px;background:var(--soft);color:var(--mut);display:grid;place-items:center;text-decoration:none}
+.coln .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.coln .b{display:grid;gap:2px;flex:1;min-width:0}.coln .tt{color:var(--ink);text-decoration:none;font-weight:700;overflow-wrap:anywhere}.coln small{color:var(--mut)}
 .co button.cv2{display:grid;place-items:center;aspect-ratio:3/4;border-radius:8px;overflow:hidden;background:var(--soft);border:0;padding:0;cursor:pointer}
 .chead .coface{display:grid;place-items:center;color:var(--mut)}.coface img{width:100%;height:100%;object-fit:cover}
 .copics{columns:2 180px;column-gap:12px}.copics figure{margin:0 0 14px;break-inside:avoid}.copics img{width:100%;border-radius:8px;display:block;cursor:zoom-in}.copics figcaption{display:grid;gap:4px;padding-top:6px;font-size:14px}
