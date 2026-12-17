@@ -65,7 +65,7 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
                 v.tags = tagsOf(v);
                 v.type = typesOf(v.type).join('、');
                 if (n) {
-                    const w = { id: uid(), fields: [], refs: [], relations: [], paros: [], ...v, tabs: [['cast', '角色'], ['gallery', '圖庫'], ['bgm', 'BGM'], ['links', '連結']].map(t => newTab(...t)) };
+                    const w = { id: uid(), fields: [], refs: [], relations: [], paros: [], ...v, tabs: [['cast', '角色'], ['rel', '關係'], ['gallery', '圖庫'], ['bgm', 'BGM'], ['links', '連結']].map(t => newTab(...t)), relTab: 1 };
                     everyone().unshift(w);
                     save();
                     go('c-' + w.id)
@@ -188,6 +188,21 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
     tabBody = (c, t, i) => {
         if (t.type === 'links')
             return `<div class="sec-h">${H(c, t)}${E('<button class="btn sm pri" data-act="colEdit">編輯連結</button>')}</div><h3>動畫</h3>${linkList(c.links) || empty('還沒有連結。')}<h3>漫畫／小說</h3>${linkList(c.read) || empty('還沒有連結。')}`;
+        /* 作品的關係圖：自動收集作品裡所有角色的關係，資料還是存在各個角色身上 */
+        if (t.type === 'rel' && !c.of) {
+            const ks = kids(c);
+            if (ks.length < 2)
+                return `<div class="sec-h">${H(c, t)}</div>${empty('作品裡至少要有兩位角色才能畫關係圖，先到「角色」分頁新增。')}`;
+            const ids = new Set(ks.map(k => k.id)), by = id => ks.find(k => k.id === id);
+            const rows = ks.flatMap(a => (a.relations || []).filter(r => ids.has(r.to) && r.to !== a.id).map(r => ({ a, r })));
+            const key = 'col' + c.id;
+            GR.push({ key, nodes: ks, edges: relEdges(rows.map(({ a, r }) => ({ o: a.id, t: r.to, r }))), center: null });
+            const list = rows.map(({ a, r }) => {
+                const o = by(r.to);
+                return `<div class="rel"><a class="ra" href="#c-${a.id}" aria-label="${esc(a.name)}">${pic(a.avatar, a.name)}</a><div><a class="nm" href="#c-${a.id}">${esc(a.name)}</a> → <a class="nm" href="#c-${o.id}">${esc(o.name)}</a>${r.label ? `<div><b>${esc(r.label)}</b>${r.mutual ? ' <span class="w">雙向</span>' : ''}${!r.mutual && r.rlabel ? ` <span class="w">對方：${esc(r.rlabel)}</span>` : ''}</div>` : ''}${r.note ? `<p>${esc(r.note)}</p>` : ''}</div>${E(`<span><button class="ib sm" data-t="rel" data-k="${a.id}/${r.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-t="relDel" data-k="${a.id}/${r.id}" aria-label="刪除">${ic('trash')}</button></span>`) || '<span></span>'}</div>`
+            }).join('');
+            return `<div class="sec-h">${H(c, t)}${E(`<button class="btn sm pri" data-act="colLink">${ic('plus')}牽線</button>`)}</div><div class="fig" data-graph="${key}" data-title="${esc(c.name)}・關係圖"><svg role="img" aria-label="角色關係圖"></svg></div>${list ? `<div class="rels" style="margin-top:18px">${list}</div>` : empty('還沒有關係，按「牽線」幫角色連起來。')}`
+        }
         if (t.type === 'cast') {
             const list = kids(c);
             return `<div class="sec-h">${H(c, t)}${E('<button class="btn sm pri" data-act="colChar">新增角色</button>')}</div>${list.length ? `<div class="cogrid">${list.map(k => `<a class="co" href="#c-${k.id}"><span class="cv2">${cover(k)}</span><b>${esc(k.name)}</b></a>`).join('')}</div>` : empty('還沒有角色。')}`
@@ -200,6 +215,17 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
         c.of ? charForm(mine(c.of), c) : form(c)
     };
     A.colChar = () => charForm(C(R.id));
+    /* 在作品關係圖牽線：選起點角色後，用角色自己的「新增關係」表單，存進那位角色的關係裡 */
+    A.colLink = () => {
+        const ks = kids(C(R.id));
+        if (ks.length < 2)
+            return toast('作品裡至少要有兩位角色');
+        modal({
+            title: '從哪位角色牽線？', ok: '下一步',
+            body: fld('角色', `<select name="from">${ks.map(k => `<option value="${k.id}">${esc(k.name)}</option>`).join('')}</select>`),
+            onOk: f => { relForm(vals(f).from, null, '') }
+        })
+    };
     A.colDel = () => {
         const c = C(R.id);
         confirmBox('刪除', `確定刪除「${c.name}」？會移到垃圾桶，40 天內可以在設定頁復原。`, () => {
@@ -237,6 +263,14 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
                 c.tabs.sort((a, b) => (b.type === 'cast') - (a.type === 'cast'));
                 c.castFirst = 1
             }
+        });
+        /* 既有的作品補上「關係」分頁，排在角色後面（只補一次，之後可自己排或刪） */
+        o.col.filter(c => !c.of && !c.relTab).forEach(c => {
+            if (!c.tabs.some(t => t.type === 'rel')) {
+                const i = c.tabs.findIndex(t => t.type === 'cast');
+                c.tabs.splice(i + 1, 0, newTab('rel', '關係'))
+            }
+            c.relTab = 1
         });
         /* 作品角色補上人生軌跡和關係圖，排在 IF 前面（只補一次） */
         o.col.filter(c => c.of && !c.lifeRel).forEach(c => {
