@@ -536,7 +536,7 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
 .coln{display:flex;align-items:center;gap:12px;margin:10px 0;color:var(--ink)}
 .coln .th{width:128px;aspect-ratio:16/9;flex:none;position:relative;overflow:hidden;border-radius:8px;background:var(--soft);color:var(--mut);display:grid;place-items:center;text-decoration:none}
 .coln .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.coln .b{display:grid;gap:2px;flex:1;min-width:0}.coln .tt{color:var(--ink);text-decoration:none;font-weight:700;overflow-wrap:anywhere}.coln small{color:var(--mut)}
+.coln .b{display:grid;gap:2px;flex:1;min-width:0}.coln .tt{color:var(--ink);text-decoration:none;font-weight:700;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.coln small{color:var(--mut)}
 .co button.cv2{display:grid;place-items:center;aspect-ratio:3/4;border-radius:8px;overflow:hidden;background:var(--soft);border:0;padding:0;cursor:pointer}
 .chead .coface{display:grid;place-items:center;color:var(--mut)}.coface img{width:100%;height:100%;object-fit:cover}
 .copics{columns:2 180px;column-gap:12px}.copics figure{margin:0 0 14px;break-inside:avoid}.copics img{width:100%;border-radius:8px;display:block;cursor:zoom-in}.copics figcaption{display:grid;gap:4px;padding-top:6px;font-size:14px}
