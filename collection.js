@@ -125,23 +125,24 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
     /* 新增視窗：每次打開都是空的，網址／標題／日期一行對一行 */
     function linkAdd(c, t) {
         const ta = n => `<textarea name="${n}" rows="5" wrap="off"></textarea>`;
+        const bgm = t.type === 'bgm';
         const el = modal({
-            title: '新增連結',
-            body: fld('類別', `<select name="kind">${KINDS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>`)
+            title: bgm ? '新增 BGM' : '新增連結',
+            body: (bgm ? '' : fld('類別', `<select name="kind">${KINDS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>`))
                 + fld('連結（一行一個，可貼播放清單）', ta('urls'))
                 + fld('標題（一行對應一個連結）', ta('titles'), '<span data-st>貼上 YouTube 連結會自動帶入標題和日期</span>')
                 + fld('日期（一行對應一個連結）', ta('dates')),
             onOk: f => {
-                const u = urls(), tl = titles.value.split('\n'), d = days.value.split('\n'), kind = f.querySelector('[name=kind]').value;
+                const u = urls(), tl = titles.value.split('\n'), d = days.value.split('\n'), kind = bgm ? '' : f.querySelector('[name=kind]').value, kk = bgm ? {} : { kind };
                 if (!need(u.length, '請貼上 http 開頭的連結'))
                     return false;
                 u.forEach((url, i) => {
                     const g = from.get(url), old = g && t.items.find(x => x.url === url);
                     /* 之前已經匯入過的影片：直接歸進合集，不重複新增 */
                     if (old)
-                        Object.assign(old, g, { kind });
+                        Object.assign(old, g, kk);
                     else
-                        t.items.push({ id: uid(), kind, url, title: (tl[i] || '').trim(), date: dateNorm((d[i] || '').trim()), ...g })
+                        t.items.push({ id: uid(), ...kk, url, title: (tl[i] || '').trim(), date: dateNorm((d[i] || '').trim()), ...g })
                 });
                 save();
                 render()
@@ -308,10 +309,17 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
     TYPES.cast = { name: '角色', label: '喜歡的角色' };
     TYPES.links = { name: '連結', label: '作品連結' };
     /* 清單樣式：左邊小預覽圖，右邊標題；data-sk 讓多選生效 */
+    const isAudio = u => /\.(mp3|m4a|aac|ogg|oga|wav|flac|opus)([?#]|$)/i.test(u || '');
+    /* 每次畫面重畫時，登記每一列的資料；點擊時直接用這份，不用再去查 */
+    const PLAY = new Map();
     const linkRow = (c, t, x, i) => {
-        const id = yt(x.url), href = esc(x.url);
-        const thumb = `<a class="th" href="${href}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${id ? `<img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" loading="lazy">` : '↗'}</a>`;
-        return `<div class="coln" data-sk="${c.id}/${t.id}/${x.id}">${thumb}<div class="b"><a class="tt" href="${href}" target="_blank" rel="noopener">${esc(x.title || '連結 ' + (i + 1))}</a>${x.date ? `<small>${esc(x.date)}</small>` : ''}<div class="row pact">${acts({ c, t, x })}</div></div></div>`
+        const id = yt(x.url), href = esc(x.url), bgm = t.type === 'bgm', key = `${c.id}/${t.id}/${x.id}`;
+        const can = !!(id || (bgm && isAudio(x.url)));
+        if (can)
+            PLAY.set(key, { x, bgm });
+        const pa = can ? ' data-cplay' : '';
+        const thumb = `<a class="th" href="${href}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"${pa}>${id ? `<img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" loading="lazy">` : '↗'}</a>`;
+        return `<div class="coln" data-sk="${key}">${thumb}<div class="b"><a class="tt" href="${href}" target="_blank" rel="noopener"${pa}>${esc(x.title || '連結 ' + (i + 1))}</a>${x.date ? `<small>${esc(x.date)}</small>` : ''}<div class="row pact">${acts({ c, t, x })}</div></div></div>`
     };
     /* 同一個播放清單的影片收成一個可折疊合集；展開狀態在重畫後保留 */
     const openLists = new Set();
@@ -324,7 +332,7 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
                 return '';
             seen.add(x.list);
             const g = list.filter(y => y.list === x.list), key = `${c.id}/${t.id}/${x.kind || 'links'}/${x.list}`;
-            return `<details class="colist" data-list="${esc(key)}"${openLists.has(key) ? ' open' : ''}><summary><a href="${esc(x.list)}" target="_blank" rel="noopener">${esc(x.listName || '播放清單')}</a><small>${g.length} 部</small>${E(`<button type="button" class="ib sm" data-listname="${esc(key)}" aria-label="改合集名稱">${ic('edit')}</button>`)}</summary>${g.map((y, n) => linkRow(c, t, y, n)).join('')}</details>`
+            return `<details class="colist" data-list="${esc(key)}"${openLists.has(key) ? ' open' : ''}><summary><span class="coln-name">${esc(x.listName || '播放清單')}</span><a class="ib sm" href="${esc(x.list)}" target="_blank" rel="noopener" aria-label="在 YouTube 開啟播放清單" title="在 YouTube 開啟播放清單">${ic('link')}</a><small>${g.length} ${t.type === 'bgm' ? '首' : '部'}</small>${E(`<button type="button" class="ib sm" data-listname="${esc(key)}" aria-label="改合集名稱">${ic('edit')}</button><button type="button" class="ib sm" data-listdel="${esc(key)}" aria-label="刪除合集">${ic('trash')}</button>`)}</summary>${g.map((y, n) => linkRow(c, t, y, n)).join('')}</details>`
         }).join('')
     };
     document.addEventListener('toggle', e => {
@@ -352,8 +360,28 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
             }
         })
     });
+    document.addEventListener('click', e => {
+        const b = e.target.closest('[data-listdel]');
+        if (!b)
+            return;
+        e.preventDefault();
+        const [cid, tid, kind, ...rest] = b.dataset.listdel.split('/'), url = rest.join('/');
+        const t = C(cid).tabs.find(x => x.id === tid), g = t.items.filter(x => x.list === url && (x.kind || 'links') === kind);
+        confirmBox('刪除合集', `確定刪除「${g[0]?.listName || '播放清單'}」？裡面的 ${g.length} 個${t.type === 'bgm' ? ' BGM' : '影片'}也會一起刪除。` + TRASH_NOTE(), () => {
+            g.forEach(x => toTrash(t, x, t.items.indexOf(x)));
+            t.items = t.items.filter(x => !g.includes(x));
+            openLists.delete(b.dataset.listdel);
+            save();
+            render()
+        })
+    });
     const body1 = tabBody;
     tabBody = (c, t, i) => {
+        if (t.type === 'bgm' && inCol(t)) {
+            const all = t.items || (t.items = []);
+            A.linkTab = t.id;
+            return `<div class="sec-h">${H(c, t)}${E(`<button class="btn sm pri" data-act="colLinks" style="margin-left:auto">${ic('plus')}新增 BGM</button>`)}</div>` + (all.length ? `<div>${linkGroups(c, t, all)}</div>` : empty('還沒有 BGM。'))
+        }
         if (t.type === 'links') {
             const all = linkItems(c, t);
             A.linkTab = t.id;
@@ -525,6 +553,19 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
         const q = e.target.value.trim().toLowerCase();
         document.querySelectorAll('.co').forEach(c => c.style.display = c.dataset.q.includes(q) ? '' : 'none')
     });
+    /* ---------- 點標題或縮圖：交給全站的小播放器（features.js 的 play），影片預設展開、BGM 預設收合 ---------- */
+    /* 用 window 的捕獲階段，比其他任何點擊處理都先拿到；不是 YouTube（BGM 則是不是音檔）的連結沒有 data-cplay，照舊開新分頁 */
+    window.addEventListener('click', e => {
+        const el = e.target.closest && e.target.closest('.coln [data-cplay]');
+        if (!el || e.ctrlKey || e.metaKey || e.shiftKey || e.button || (typeof SEL !== 'undefined' && SEL.on))
+            return;
+        const p = PLAY.get(el.closest('.coln').dataset.sk);
+        if (!p)
+            return;
+        e.preventDefault();
+        e.stopPropagation();
+        play({ x: { ...p.x, title: p.x.title || (p.bgm ? 'BGM' : '影片') }, mini: p.bgm })
+    }, true);
     document.head.insertAdjacentHTML('beforeend', `<style>
 .cogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px}
 .co{text-decoration:none;display:flex;flex-direction:column;gap:6px;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-width:0}
@@ -546,7 +587,8 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
 .fchips.cofil{gap:5px;margin-bottom:6px}.fchips.cofil button{font-size:12px;line-height:1.4;padding:3px 10px;min-height:28px}
 #colfil:not([hidden]){margin-bottom:14px}
 .fchips.cofil.cotypes{display:flex;flex-wrap:wrap;margin:6px 0 0}.cotypes button.on{background:var(--ink);color:var(--bg,#fff);border-color:var(--ink)}
-.colist{margin:10px 0;border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:8px;padding:0 10px}.colist summary{display:flex;align-items:center;gap:10px;padding:10px 0;min-height:44px;cursor:pointer}.colist summary::before{content:'▸';color:var(--mut)}.colist[open] summary::before{content:'▾'}.colist summary a{color:var(--ink);font-weight:700;overflow-wrap:anywhere;min-width:0}.colist summary small{color:var(--mut);margin-right:auto;white-space:nowrap}
+.colist{margin:10px 0;border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:8px;padding:0 10px}.colist summary{display:flex;align-items:center;gap:10px;padding:10px 0;min-height:44px;cursor:pointer}.colist summary::before{content:'';flex:none;width:8px;height:8px;margin:0 4px 3px 2px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg)}.colist[open] summary::before{margin-bottom:-3px;transform:rotate(-135deg)}.colist summary a{color:var(--ink);font-weight:700;overflow-wrap:anywhere;min-width:0}.colist summary small{color:var(--mut);margin-right:auto;white-space:nowrap}
+.colist summary .coln-name{font-weight:700;min-width:0;overflow-wrap:anywhere}
 .coplay{display:flex;align-items:center;gap:12px;flex:1;min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer}
 </style>`)
 })();

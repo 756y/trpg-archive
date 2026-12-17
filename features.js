@@ -682,12 +682,15 @@ for (const[name, type]of [['gal', 1], ['art', 0]]) {
     else
         artForm = f
 }
+/* 展開／收合都用單純的箭頭（只有 V 形，沒有中間那一根）：收合時顯示向上（點了展開），展開時顯示向下（點了收合） */
+Object.assign(I, { down: '<path d="m6 9 6 6 6-6"/>', up: '<path d="m6 15 6-6 6 6"/>' });
+const mpBtn = mini => `<button type="button" class="ib sm" data-t="mini" aria-label="${mini ? '展開' : '收合'}" title="${mini ? '展開' : '收合'}">${ic(mini ? 'up' : 'down')}</button>`;
 /* ---------- 小播放器：左上角拖曳縮放、收合後顯示聲音條 ---------- */
 let player, pw = 300;
 document.head.insertAdjacentHTML(
     'beforeend',
     `<style>
-.mp{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:50;width:min(var(--w),calc(100vw - 24px));background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
+.mp{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px) + var(--lift,0px));transition:bottom .25s ease;z-index:50;width:min(var(--w),calc(100vw - 24px));background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
 .mp-h{display:flex;align-items:center;gap:8px;padding-left:4px;margin-bottom:6px}
 .mp-h b{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
 .mp-h .btn,.mp-h .ib{flex:none}
@@ -718,8 +721,9 @@ function play(o) {
     id = yt(x.url);
     player.className = 'mp' + (o.mini ? ' mini' : '');
     player.style.setProperty('--w', pw + 'px');
-    player.innerHTML = `<button type="button" class="mp-grip" aria-label="拖曳調整播放器大小（也可用方向鍵）" title="拖曳調整大小"></button><div class="mp-h"><span class="mp-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>${esc(x.title)}</b><button class="btn sm" data-t="mini">${o.mini ? '展開' : '收合'}</button><button class="ib sm" data-t="stop" aria-label="關閉">${ic('x')}</button></div><div data-body>${id ? frame(id, 'auto;aspect-ratio:16/9', 1).replace('?autoplay=1', '?autoplay=1&enablejsapi=1') : `<audio src="${esc(x.url)}" controls autoplay loop></audio>`}</div>`;
+    player.innerHTML = `<button type="button" class="mp-grip" aria-label="拖曳調整播放器大小（也可用方向鍵）" title="拖曳調整大小"></button><div class="mp-h"><span class="mp-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>${esc(x.title)}</b>${mpBtn(!!o.mini)}<button class="ib sm" data-t="stop" aria-label="關閉">${ic('x')}</button></div><div data-body>${id ? frame(id, 'auto;aspect-ratio:16/9', 1).replace('?autoplay=1', '?autoplay=1&enablejsapi=1') : `<audio src="${esc(x.url)}" controls autoplay loop></audio>`}</div>`;
     const au = player.querySelector('audio'), fr = player.querySelector('iframe'), box = player, grip = player.querySelector('.mp-grip');
+    mpLiftSoon();
     if (au) {
         box.classList.add('paused');
         au.addEventListener('playing', () => box.classList.remove('paused'));
@@ -769,6 +773,38 @@ function play(o) {
         }
     )
 }
+/* 進入編輯模式（或跳出多選工具列等固定在畫面底部的面板）時，播放器自動往上移到面板上方；面板收起來就回到原位 */
+let mpRaf = 0;
+function mpLift() {
+    mpRaf = 0;
+    if (!player)
+        return;
+    const w = player.offsetWidth, L = innerWidth - 12 - w, R = innerWidth - 12;
+    let top = innerHeight;
+    const seen = new Set([...document.querySelectorAll('body > *'), ...document.querySelectorAll('#app > *, #app > * > *')]);
+    seen.forEach(el => {
+        if (el === player || player.contains(el) || el.contains(player) || el.tagName === 'SCRIPT' || el.tagName === 'STYLE')
+            return;
+        const cs = getComputedStyle(el);
+        if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden' || cs.pointerEvents === 'none' && !el.children.length)
+            return;
+        const r = el.getBoundingClientRect();
+        /* 只管貼在畫面底部、不是整頁蓋板、而且跟播放器左右有重疊的 */
+        if (r.height < 8 || r.width < 8 || r.bottom < innerHeight - 4 || r.top < innerHeight * .4 || r.right <= L || r.left >= R)
+            return;
+        top = Math.min(top, r.top)
+    });
+    player.style.setProperty('--lift', Math.max(0, Math.round(innerHeight - top - 4)) + 'px')
+}
+function mpLiftSoon() {
+    if (!mpRaf)
+        mpRaf = requestAnimationFrame(mpLift)
+}
+new MutationObserver(ms => {
+    if (player && ms.some(m => !player.contains(m.target)))
+        mpLiftSoon()
+}).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+addEventListener('resize', mpLiftSoon);
 /* YouTube 回報暫停／播放時，聲音條跟著停或動 */
 addEventListener(
     'message',
@@ -1083,7 +1119,7 @@ document.addEventListener(
                                     player = null
                                 } else
                                     if (a === 'mini')
-                                        b.textContent = player.classList.toggle('mini') ? '展開' : '收合';
+                                        b.outerHTML = mpBtn(player.classList.toggle('mini'));
                                     else
                                         if (a === 'add')
                                             addMedia(t, done);
