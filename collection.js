@@ -135,7 +135,14 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
                 const u = urls(), tl = titles.value.split('\n'), d = days.value.split('\n'), kind = f.querySelector('[name=kind]').value;
                 if (!need(u.length, '請貼上 http 開頭的連結'))
                     return false;
-                u.forEach((url, i) => t.items.push({ id: uid(), kind, url, title: (tl[i] || '').trim(), date: dateNorm((d[i] || '').trim()) }));
+                u.forEach((url, i) => {
+                    const g = from.get(url), old = g && t.items.find(x => x.url === url);
+                    /* 之前已經匯入過的影片：直接歸進合集，不重複新增 */
+                    if (old)
+                        Object.assign(old, g, { kind });
+                    else
+                        t.items.push({ id: uid(), kind, url, title: (tl[i] || '').trim(), date: dateNorm((d[i] || '').trim()), ...g })
+                });
                 save();
                 render()
             }
@@ -143,7 +150,7 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
         const form = el.querySelector('form'), { urls: box, titles, dates: days } = form.elements,
         st = form.querySelector('[data-st]'), ok = form.querySelector('footer .pri');
         const urls = () => box.value.split(/\s+/).map(safeUrl).filter(Boolean);
-        const names = new Map(), when = new Map();
+        const names = new Map(), when = new Map(), from = new Map();
         const keep = (area, map) => area.addEventListener('input', () => {
             const lines = area.value.split('\n');
             urls().forEach((u, i) => map.set(u, lines[i] || ''))
@@ -168,7 +175,13 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
                 for (const u of urls()) {
                     const id = listId(u);
                     if (!id) { all.push(u); continue }
-                    try { all.push(...await listVideos(id)) } catch (e) { err = e.message; all.push(u) }
+                    try {
+                        const videos = await listVideos(id);
+                        const j = await ytFetch(`https://www.googleapis.com/youtube/v3/playlists?part=snippet&id=${encodeURIComponent(id)}&key=${YT_API_KEY}`, 15000);
+                        const g = { list: 'https://www.youtube.com/playlist?list=' + id, listName: j?.items?.[0]?.snippet.title || '播放清單' };
+                        videos.forEach(v => from.set(v, g));
+                        all.push(...videos)
+                    } catch (e) { err = e.message; all.push(u) }
                 }
                 if (n !== seq)
                     return;
@@ -300,6 +313,45 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
         const thumb = `<a class="th" href="${href}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${id ? `<img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" loading="lazy">` : '↗'}</a>`;
         return `<div class="coln" data-sk="${c.id}/${t.id}/${x.id}">${thumb}<div class="b"><a class="tt" href="${href}" target="_blank" rel="noopener">${esc(x.title || '連結 ' + (i + 1))}</a>${x.date ? `<small>${esc(x.date)}</small>` : ''}<div class="row pact">${acts({ c, t, x })}</div></div></div>`
     };
+    /* 同一個播放清單的影片收成一個可折疊合集；展開狀態在重畫後保留 */
+    const openLists = new Set();
+    const linkGroups = (c, t, list) => {
+        const seen = new Set();
+        return list.map((x, i) => {
+            if (!x.list)
+                return linkRow(c, t, x, i);
+            if (seen.has(x.list))
+                return '';
+            seen.add(x.list);
+            const g = list.filter(y => y.list === x.list), key = `${c.id}/${t.id}/${x.kind || 'links'}/${x.list}`;
+            return `<details class="colist" data-list="${esc(key)}"${openLists.has(key) ? ' open' : ''}><summary><a href="${esc(x.list)}" target="_blank" rel="noopener">${esc(x.listName || '播放清單')}</a><small>${g.length} 部</small>${E(`<button type="button" class="ib sm" data-listname="${esc(key)}" aria-label="改合集名稱">${ic('edit')}</button>`)}</summary>${g.map((y, n) => linkRow(c, t, y, n)).join('')}</details>`
+        }).join('')
+    };
+    document.addEventListener('toggle', e => {
+        const d = e.target;
+        if (d.matches && d.matches('details.colist'))
+            openLists[d.open ? 'add' : 'delete'](d.dataset.list)
+    }, true);
+    document.addEventListener('click', e => {
+        const b = e.target.closest('[data-listname]');
+        if (!b)
+            return;
+        e.preventDefault();
+        const [cid, tid, kind, ...rest] = b.dataset.listname.split('/'), url = rest.join('/');
+        const g = C(cid).tabs.find(x => x.id === tid).items.filter(x => x.list === url && (x.kind || 'links') === kind);
+        modal({
+            title: '合集名稱',
+            body: fld('名稱（例如：第一季）', inp('name', g[0]?.listName || '')),
+            onOk: f => {
+                const v = vals(f);
+                if (!need(v.name, '請填名稱'))
+                    return false;
+                g.forEach(x => x.listName = v.name);
+                save();
+                render()
+            }
+        })
+    });
     const body1 = tabBody;
     tabBody = (c, t, i) => {
         if (t.type === 'links') {
@@ -307,7 +359,7 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
             A.linkTab = t.id;
             return `<div class="sec-h">${H(c, t)}${E(`<button class="btn sm pri" data-act="colLinks" style="margin-left:auto">${ic('plus')}新增連結</button>`)}</div>` + KINDS.map(([k, n]) => {
                 const list = all.filter(x => (x.kind || 'links') === k);
-                return `<h3>${n}</h3>` + (list.length ? `<div>${list.map((x, i) => linkRow(c, t, x, i)).join('')}</div>` : empty('還沒有連結。'))
+                return `<h3>${n}</h3>` + (list.length ? `<div>${linkGroups(c, t, list)}</div>` : empty('還沒有連結。'))
             }).join('')
         }
         /* 作品的關係圖：自動收集作品裡所有角色的關係，資料還是存在各個角色身上 */
@@ -494,6 +546,7 @@ ${list.length ? `<div class="${isList ? 'lrows' : 'cogrid'}" data-colgrid="colle
 .fchips.cofil{gap:5px;margin-bottom:6px}.fchips.cofil button{font-size:12px;line-height:1.4;padding:3px 10px;min-height:28px}
 #colfil:not([hidden]){margin-bottom:14px}
 .fchips.cofil.cotypes{display:flex;flex-wrap:wrap;margin:6px 0 0}.cotypes button.on{background:var(--ink);color:var(--bg,#fff);border-color:var(--ink)}
+.colist{margin:10px 0;border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:8px;padding:0 10px}.colist summary{display:flex;align-items:center;gap:10px;padding:10px 0;min-height:44px;cursor:pointer}.colist summary::before{content:'▸';color:var(--mut)}.colist[open] summary::before{content:'▾'}.colist summary a{color:var(--ink);font-weight:700;overflow-wrap:anywhere;min-width:0}.colist summary small{color:var(--mut);margin-right:auto;white-space:nowrap}
 .coplay{display:flex;align-items:center;gap:12px;flex:1;min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer}
 </style>`)
 })();
