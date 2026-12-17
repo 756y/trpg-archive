@@ -2169,14 +2169,17 @@ function openAdj(hit, src) {
         zh = ih * s0 * z;
         L = px * (W - zw);
         T = py * (H - zh);
+        im.style.maxWidth = 'none';
+        im.style.maxHeight = 'none';
         im.style.width = zw + 'px';
         im.style.height = zh + 'px';
         im.style.left = L + 'px';
         im.style.top = T + 'px';
         rg.value = z
     },
+    /* 圖片可能先載入暫時的小圖／占位圖，之後才換成原圖：每次 load 都用「目前」的實際尺寸重算，不要只鎖第一次的比例 */
     init = () => {
-        if (iw || !im.naturalWidth)
+        if (!im.naturalWidth || (iw === im.naturalWidth && ih === im.naturalHeight))
             return;
         iw = im.naturalWidth;
         ih = im.naturalHeight;

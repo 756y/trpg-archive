@@ -51,10 +51,25 @@ const acts = (o, more = '') => E(
     `<span><button class="ib sm" data-t="edit" data-k="${o.c.id}/${o.t.id}/${o.x.id}" aria-label="編輯">${ic('edit')}</button><button class="ib sm" data-t="del" data-k="${o.c.id}/${o.t.id}/${o.x.id}" aria-label="刪除">${ic('trash')}</button></span>`
 );
 /* 角色／劇本名稱：卡片與清單都用同一種純文字連結，角色連到該角色的同一個分頁（圖庫、影片、BGM、文字） */
-const metaLinks = (type, o, who) => [
-    who && !o.w ? `<a class="mt" href="#c-${o.c.id}-${o.t.id}">${esc(o.c.name)}</a>` : '',
-    o.x.scn && scnName(o.x.scn) && !(R.v === 'world' && R.id === o.x.scn) ? `<a class="mt" href="#w-${o.x.scn}">${esc(scnName(o.x.scn))}</a>` : ''
-].filter(Boolean).join('・');
+const metaLinks = (type, o, who) => {
+    /* 和圖庫同一個邏輯：ft. 列出「擁有者 + 勾選的角色」，在角色頁排除正在看的這位；劇本頁就是全部列出 */
+    const ctx = o.w || R.v === 'world' || (R.v === 'char' && who),
+    self = R.v === 'char' ? R.id : '',
+    seen = new Set(self ? [self] : []),
+    ft = [];
+    if (ctx)
+        [o.w ? null : o.c, ...(o.x.with || []).map(id => C(id))].forEach(x => {
+            if (x && !seen.has(x.id)) {
+                seen.add(x.id);
+                ft.push(x)
+            }
+        });
+    return [
+        !ctx && who && !o.w ? `<a class="mt" href="#c-${o.c.id}-${o.t.id}">${esc(o.c.name)}</a>` : '',
+        ft.length ? 'ft. ' + ft.map(x => `<a class="mt" href="#c-${x.id}${x === o.c ? '-' + o.t.id : ''}">${esc(x.name)}</a>`).join('、') : '',
+        o.x.scn && scnName(o.x.scn) && !(R.v === 'world' && R.id === o.x.scn) ? `<a class="mt" href="#w-${o.x.scn}">${esc(scnName(o.x.scn))}</a>` : ''
+    ].filter(Boolean).join('・')
+};
 const ytPlay = id => `<div class="ytp" data-yt="${id}" role="button" tabindex="0" aria-label="播放影片"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" decoding="async"><i aria-hidden="true"></i></div>`;
 document.head.insertAdjacentHTML('beforeend', '<style>.ytp{position:relative;aspect-ratio:16/9;background:#000;cursor:pointer;overflow:hidden}.ytp img{width:100%;height:100%;object-fit:cover;display:block}.ytp i{position:absolute;left:50%;top:50%;width:56px;height:40px;margin:-20px 0 0 -28px;border-radius:12px;background:rgba(0,0,0,.65)}.ytp i::after{content:"";position:absolute;left:23px;top:11px;border-left:16px solid #fff;border-top:9px solid transparent;border-bottom:9px solid transparent}.ytp:hover i,.ytp:focus-visible i{background:#e00}.ytp iframe{position:absolute;inset:0;width:100%;height:100%}.ib.on{color:var(--ac)}</style>');
 const ytGo = z => { if (z && !z.querySelector('iframe')) z.innerHTML = frame(z.dataset.yt, '100%', 1) };
